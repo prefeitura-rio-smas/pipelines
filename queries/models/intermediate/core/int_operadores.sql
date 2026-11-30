@@ -1,5 +1,3 @@
-{{ config(enabled=target.name in ["dev", "ci"]) }}
-
 with operadores as (
     select * from {{ ref('raw_operadores') }}
 ),

@@ -47,7 +47,7 @@ atendimentos_candidatos as (
         end as tipo_atendimento
     from {{ ref('fct_atendimentos') }} as a
     inner join centro_pop as c on a.id_unidade = c.id_unidade
-    left join {{ ref('dim_profissionais') }} as dp on a.id_profissional_sk = dp.id_profissional_sk
+    left join {{ ref('int_profissionais') }} as dp on a.id_profissional = dp.id_profissional
     where (a.flag_cancelado is null or a.flag_cancelado != 'S')
 ),
 

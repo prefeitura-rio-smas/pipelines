@@ -120,7 +120,7 @@ Existem 3 tipos de evolução (`gh_evoluadm`, `gh_evolufamil`, `gh_evolupac`). O
 |--------|-----------|-----------|
 | `dim_usuarios` | Usuários com detalhes, saúde mental, situação de rua e violações de direitos (struct) | ~347k |
 | `dim_familias` | Famílias com vulnerabilidades e serviços aggregados em structs REPEATED | - |
-| `dim_profissionais` | Profissionais com CBO/ocupações | - |
+| `dim_operadores` | Operadores com unidades e dados do profissional | - |
 | `dim_unidades` | Unidades CRAS/CREAS | - |
 
 #### Fatos

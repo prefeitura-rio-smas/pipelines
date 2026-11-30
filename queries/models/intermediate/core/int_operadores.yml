@@ -1,0 +1,68 @@
+version: 2
+
+models:
+  - name: int_operadores
+    description: |
+      Camada intermediate: contas de operadores do Prontuário Carioca.
+      Grão: 1 linha por operador × unidade vinculada. Operador sem unidade
+      aparece uma vez com id_unidade nulo.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - id_login
+            - id_unidade
+    columns:
+      - name: login_operadores
+        description: "ID da conta do operador (alias de id_login), mantido com o nome de coluna original."
+      - name: id_login
+        description: "ID da conta do operador (seqlogin da gh_contas)."
+        tests:
+          - not_null
+      - name: nome_operador
+        description: "Nome da pessoa na conta de login (gh_contas.nompess)."
+      - name: email
+        description: "E-mail da conta do operador."
+      - name: cpf
+        description: "Login de acesso do operador (dsclogin da gh_contas), exposto como cpf na origem."
+      - name: nivel_conta
+        description: "Código do nível de acesso da conta (indnivel da gh_contas)."
+      - name: perfil_acesso
+        description: "Descrição do perfil de acesso, incluindo os subtipos Diretor e Master do nível 8."
+      - name: tipo_acesso_codigo
+        description: "Código do tipo de acesso personalizado (indtypeacess da gh_contas)."
+      - name: status_conta_codigo
+        description: "Código do status da conta (indstatuser da gh_contas)."
+      - name: data_cadastro
+        description: "Data de cadastro da conta."
+      - name: data_ultimo_acesso
+        description: "Data do último acesso da conta."
+      - name: dias_ultimo_acesso
+        description: "Dias desde o último acesso da conta."
+      - name: id_unidade
+        description: "ID da unidade vinculada à conta (sequs da gh_contas_us). Nulo quando o operador não tem unidade."
+      - name: nome_unidade
+        description: "Nome da unidade vinculada."
+      - name: cas
+        description: "Código da Área Programática (AP/CAS) da unidade."
+      - name: esfera
+        description: "Rede da unidade (Municipal ou Rede Conveniada)."
+      - name: email_unidade
+        description: "E-mail cadastrado da unidade."
+      - name: email_filtro
+        description: "Email único da unidade usado para filtros de BI."
+      - name: flag_unidade_ativa
+        description: "Status ativo/inativo da unidade (BOOLEAN)."
+      - name: id_tipo_unidade
+        description: "ID do tipo de unidade."
+      - name: nome_tipo
+        description: "Tipo da unidade (ex: CRAS, CREAS, Albergue)."
+      - name: classe
+        description: "Classe da unidade (ex: E1, E2, EG, EA)."
+      - name: tipo_unidade
+        description: "Tipo da unidade em label de BI."
+      - name: flag_eixo_adulto
+        description: "Indica se a unidade atende eixo adulto (Sim/Não)."
+      - name: flag_eixo_familia
+        description: "Indica se a unidade atende eixo família (Sim/Não)."
+      - name: flag_eixo_idoso
+        description: "Indica se a unidade atende eixo idoso (Sim/Não)."

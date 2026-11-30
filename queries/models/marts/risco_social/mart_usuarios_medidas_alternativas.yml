@@ -64,7 +64,7 @@ models:
           Origem do vínculo efetivo: 'unidade_cadastro_marcacao' (unidade que cadastrou a
           marcação), 'unidade_referencia' (id_unidade_referencia do usuário — fallback
           nível 1), 'unidade_cadastro_operador' (unidade do operador cadastrante via
-          dim_profissionais — fallback nível 2) ou 'sem_unidade' (nenhum vínculo).
+          int_operadores — fallback nível 2) ou 'sem_unidade' (nenhum vínculo).
 
       - name: nome_unidade_vinculo
         description: >
@@ -88,7 +88,7 @@ models:
       - name: id_unidade_cadastro_operador
         description: >
           Unidade do operador cadastrante do usuário (dim_usuarios.id_operador_cadastro ->
-          dim_profissionais.id_login, ids_unidade[0]). Informativo (fallback nível 2 do vínculo).
+          int_operadores.id_login, primeira unidade por nome). Informativo (fallback nível 2 do vínculo).
 
       - name: nome_unidade_cadastro_operador
         description: 'Nome da unidade do operador cadastrante (dim_unidades). NULL se unidade de teste ou inexistente.'

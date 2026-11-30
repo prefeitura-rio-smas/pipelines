@@ -8,7 +8,7 @@ models:
         tests:
           - not_null
       - name: id_profissional
-        description: "Identificador do profissional (FK → dim_profissionais)."
+        description: "Identificador do profissional (FK → int_profissionais)."
         tests:
           - not_null
       - name: codigo_cbo

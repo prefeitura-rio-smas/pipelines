@@ -1,11 +1,9 @@
-{{ config(enabled=target.name in ["dev", "ci"]) }}
-
 with operadores as (
     select * from {{ ref('int_operadores') }}
 ),
 
 profissionais as (
-    select * from {{ ref('int_profissionais_dev') }}
+    select * from {{ ref('int_profissionais') }}
 )
 
 select

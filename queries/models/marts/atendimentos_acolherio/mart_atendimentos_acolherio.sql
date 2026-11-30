@@ -23,7 +23,7 @@ base_enriquecida as (
         concat(dun.email_filtro, ',', dun.email_unidade, ',', z.email) as email
     from fct_atendimentos as a
     left join {{ ref('dim_usuarios') }} as du on a.id_usuario_sk = du.id_usuario_sk
-    left join {{ ref('dim_profissionais') }} as dp on a.id_profissional_sk = dp.id_profissional_sk
+    left join {{ ref('int_profissionais') }} as dp on a.id_profissional = dp.id_profissional
     left join {{ ref('dim_unidades') }} as dun on a.id_unidade_sk = dun.id_unidade_sk
     left join filtro_email_dev as z
         on dun.nome_unidade = z.unidade_atendimento
