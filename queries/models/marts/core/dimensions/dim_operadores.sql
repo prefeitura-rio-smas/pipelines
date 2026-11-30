@@ -1,3 +1,9 @@
+{{ config(
+    materialized = 'table',
+    schema = 'core',
+    tags = ['daily']
+) }}
+
 with operadores as (
     select * from {{ ref('int_operadores') }}
 ),
