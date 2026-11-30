@@ -15,7 +15,7 @@ profissionais as (
 select
     ope.login_operadores,
     ope.id_login,
-    ope.nome_operador,
+    UPPER(ope.nome_operador) AS nome_operador,
     ope.email,
     ope.cpf,
     ope.nivel_conta,
@@ -39,6 +39,11 @@ select
     ope.flag_eixo_adulto,
     ope.flag_eixo_familia,
     ope.flag_eixo_idoso,
+    concat(
+        if(flag_eixo_adulto = 'Sim', 'Eixo Adulto; ', ''),
+        if(flag_eixo_familia = 'Sim', 'Eixo Família; ', ''),
+        if(flag_eixo_idoso = 'Sim', 'Eixo Idoso; ', '')
+    ) as eixos,
     p.id_profissional,
     p.flag_sem_conta,
     p.telefone,
