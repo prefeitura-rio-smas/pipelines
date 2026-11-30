@@ -2,6 +2,13 @@
 -- Consome int_atendimentos e adiciona a surrogate key e os joins de dimensão.
 with atendimentos as (
     select * from {{ ref('int_atendimentos') }}
+),
+
+profissionais as (
+    select
+        id_profissional,
+        {{ dbt_utils.generate_surrogate_key(['id_profissional']) }} as id_profissional_sk
+    from {{ ref('int_profissionais') }}
 )
 
 select
@@ -27,5 +34,5 @@ select
     a.flag_cancelado
 from atendimentos as a
 left join {{ ref('dim_usuarios') }} as usr on a.id_usuario = usr.id_usuario
-left join {{ ref('dim_profissionais') }} as prof on a.id_profissional = prof.id_profissional
+left join profissionais as prof on a.id_profissional = prof.id_profissional
 left join {{ ref('dim_unidades') }} as un on a.id_unidade = un.id_unidade

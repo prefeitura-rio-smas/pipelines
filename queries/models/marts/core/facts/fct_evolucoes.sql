@@ -2,6 +2,13 @@ with u as (
     select * from {{ ref('int_evolucoes') }}
 ),
 
+profissionais as (
+    select
+        id_profissional,
+        {{ dbt_utils.generate_surrogate_key(['id_profissional']) }} as id_profissional_sk
+    from {{ ref('int_profissionais') }}
+),
+
 final as (
     select
         {{ dbt_utils.generate_surrogate_key([
@@ -27,7 +34,7 @@ final as (
         u.data_cancelamento
     from u
     left join {{ ref('dim_usuarios') }} as dim_u on u.id_usuario = dim_u.id_usuario
-    left join {{ ref('dim_profissionais') }} as dim_p on u.id_profissional = dim_p.id_profissional
+    left join profissionais as dim_p on u.id_profissional = dim_p.id_profissional
     left join {{ ref('dim_unidades') }} as dim_un on u.id_unidade = dim_un.id_unidade
 )
 

@@ -5,7 +5,7 @@ with presencas as (
     select * from {{ ref('fct_presencas_profissionais') }}
 ),
 profissionais as (
-    select * from {{ ref('dim_profissionais') }}
+    select * from {{ ref('int_profissionais') }}
 ),
 atividades as (
     select * from {{ ref('dim_atividades_grupo') }}

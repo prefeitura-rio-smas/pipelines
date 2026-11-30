@@ -22,7 +22,7 @@ models:
           - not_null
 
       - name: id_profissional
-        description: "Identificador do profissional (FK para dim_profissionais)."
+        description: "Identificador do profissional (FK para int_profissionais)."
         data_type: integer
         tests:
           - not_null

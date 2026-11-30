@@ -14,7 +14,7 @@
 --   unidade_cadastro_operador):
 --     marcação: unidade que cadastrou a marcação (última evolução do formulário, senão a do
 --       indicador do projeto 23); referência: id_unidade_referencia (dim_usuarios);
---       operador: unidade do operador cadastrante (dim_profissionais.ids_unidade[0]).
+--       operador: unidade do operador cadastrante (int_operadores, primeira unidade por nome).
 --   vinculado_creas = (id_unidade_vinculo é CREAS em dim_unidades, id_tipo_unidade = 13).
 --   Unidades de teste (nome contendo 'TESTE') são excluídas por design da dim_unidades: não são
 --   CREAS nem aparecem em nome_unidade_vinculo. COALESCE puro, sem flags de teste.
@@ -109,15 +109,24 @@ pessoas_origens as (
     group by id_paciente
 ),
 
--- FALLBACK nível 2: unidade do operador cadastrante (via dim_profissionais)
+unidade_operador as (
+    select
+        id_login,
+        array_agg(id_unidade order by nome_unidade)[safe_offset(0)] as id_unidade_cadastro_operador
+    from {{ ref('int_operadores') }}
+    where id_unidade is not null
+    group by id_login
+),
+
+-- FALLBACK nível 2: unidade do operador cadastrante (via int_operadores)
 referencia_operador as (
     select
         uu.id_usuario as id_paciente,
         uu.id_unidade_referencia,
-        dp.ids_unidade[safe_offset(0)] as id_unidade_cadastro_operador
-    from usuarios_unicos uu
-    left join {{ ref('dim_profissionais') }} dp
-        on uu.id_login_cadastro = dp.id_login
+        op.id_unidade_cadastro_operador
+    from usuarios_unicos as uu
+    left join unidade_operador as op
+        on uu.id_login_cadastro = op.id_login
 ),
 
 -- Vínculo efetivo (Cenário A): COALESCE(marcação, referência, operador) puro
