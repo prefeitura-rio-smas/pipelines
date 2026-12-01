@@ -77,7 +77,7 @@ with familias_por_usuario as (
         select distinct
             id_usuario,
             id_familia
-        from {{ ref('int_acolherio_atendimentos') }}
+        from {{ ref('int_prontuario_atendimentos') }}
         where id_familia is not null
     ),
 
@@ -182,7 +182,7 @@ encaminhamentos_centro_pop as (
             r.tipo_registro,
             trim(e.label) as label,
             trim(e.valor) as valor
-        from {{ ref('int_registros_centro_pop') }} as r, unnest(r.encaminhamentos) as e
+        from {{ ref('int_registros') }} as r, unnest(r.encaminhamentos) as e
         where
             r.tipo_registro in ('atendimento_social', 'pai')
             and nullif(trim(e.label), '') is not null
@@ -196,7 +196,7 @@ ultimo_atendimento_tecnico_centro_pop as (
         id_usuario,
         id_unidade,
         max(data_ultimo_atend_tecnico_informada) as data_ultimo_atend_tecnico_informada
-    from ({{ datas_atendimentos_tecnicos_centro_pop() }})
+    from ({{ datas_atendimentos_tecnicos() }})
     group by id_usuario, id_unidade
 ),
 
@@ -214,7 +214,7 @@ procedimentos_centro_pop as (
             r.id_unidade,
             r.tipo_registro,
             trim(demanda) as valor
-        from {{ ref('int_registros_centro_pop') }} as r, unnest(r.demandas) as demanda
+        from {{ ref('int_registros') }} as r, unnest(r.demandas) as demanda
         where
             r.tipo_registro in ('atendimento_social', 'pai')
             and nullif(trim(demanda), '') is not null
@@ -233,7 +233,7 @@ cp_registros as (
                 e.nome_unidade,
                 {{ campos_perfil_centro_pop('u.centro_pop') }}
         )] as registros
-    from {{ ref('int_perfil_centro_pop') }} as p
+    from {{ ref('int_perfil') }} as p
     cross join unnest(p.registros) as u
     left join {{ ref('int_filtro_email_unidades') }} as e on u.id_unidade = e.id_unidade
 ),
@@ -249,7 +249,7 @@ historico_centro_pop as (
             )
             order by h.mes_referencia desc, h.id_unidade asc
         ) as historico_mensal
-    from {{ ref('int_resumo_centro_pop') }} as h
+    from {{ ref('int_resumo') }} as h
     group by h.id_usuario, h.id_unidade
 ),
 
@@ -330,7 +330,7 @@ escopo_centro_pop as (
             coalesce(cast(s.data_presenca as string), '') as data_presenca,
             coalesce(s.hora_presenca, '') as hora_presenca
         ), null) ignore nulls order by s.data_presenca, s.hora_presenca, s.id_atividade, s.id_registro) as participacoes
-    from {{ ref('int_registros_centro_pop') }} as s
+    from {{ ref('int_registros') }} as s
     group by s.id_usuario, s.id_unidade
 ),
 
@@ -456,10 +456,10 @@ select
         cast('' as string) as flag_nis_ambiguo,
 
         coalesce(cast(p.bairro as string), 'NÃO INFORMADO') as bairro,
-        coalesce(end_bi.endereco.logradouro, '') as logradouro,
-        coalesce(end_bi.endereco.numero, '') as numero,
-        coalesce(end_bi.endereco.complemento, '') as complemento,
-        coalesce(end_bi.endereco.referencia_ou_comunidade, '') as referencia_ou_comunidade,
+        coalesce(p.logradouro, '') as logradouro,
+        coalesce(p.numero_endereco, '') as numero,
+        coalesce(p.complemento_endereco, '') as complemento,
+        coalesce(p.ponto_referencia, '') as referencia_ou_comunidade,
 
         coalesce(cast(p.escolaridade_indice as string), '') as escolaridade_indice,
         {{ pu_flag_sim_nao("coalesce(cast(p.flag_frequenta_escola as string), '')") }} as flag_frequenta_escola,
@@ -738,7 +738,6 @@ left join projetos_por_usuario as proj
     on
         p.id_usuario = proj.id_usuario
         and vinculo.id_unidade is not distinct from proj.id_unidade
-left join {{ ref('int_usuarios_enderecos') }} as end_bi on p.id_usuario = end_bi.id_usuario
 left join familias_por_usuario as f on p.id_usuario = f.id_usuario
 left join atendimentos_por_usuario as a
     on

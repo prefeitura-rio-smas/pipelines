@@ -47,6 +47,14 @@ models:
         description: "Gênero (Travesti, Homem transgênero, Mulher cisgênero, etc.)."
       - name: bairro
         description: "Bairro de residência."
+      - name: logradouro
+        description: "Logradouro de residência normalizado a partir do cadastro (raw_usuarios.dslogradouro)."
+      - name: numero_endereco
+        description: "Número do endereço normalizado a partir do cadastro (raw_usuarios.numend)."
+      - name: complemento_endereco
+        description: "Complemento do endereço normalizado a partir do cadastro (raw_usuarios.complend)."
+      - name: ponto_referencia
+        description: "Ponto de referência ou comunidade normalizado a partir do cadastro (raw_usuarios.pontorefe)."
       - name: prontuario
         description: "Número do prontuário físico."
       - name: flag_cadunico

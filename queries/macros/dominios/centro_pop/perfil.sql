@@ -1,4 +1,4 @@
-{% macro perfil_centro_pop(registros, atendimentos, usuarios) %}
+{% macro perfil(registros, atendimentos, usuarios) %}
 with encaminhamentos_historicos as (
     select
         r.id_usuario,

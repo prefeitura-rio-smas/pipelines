@@ -1,6 +1,6 @@
 {{ config(tags=['planilha_unificada']) }}
--- depends_on: {{ ref('int_acolherio_atendimentos') }}
--- depends_on: {{ ref('int_resumo_centro_pop') }}
+-- depends_on: {{ ref('int_prontuario_atendimentos') }}
+-- depends_on: {{ ref('int_resumo') }}
 -- depends_on: {{ ref('prontuario_eletronico') }}
 
 {% set campos_ranking = [
@@ -34,7 +34,7 @@ inconsistencias_historico_mensal as (
             'atendimentos: ', cast(quantidade_atendimentos as string), ' vs ', cast(array_length(atendimentos) as string),
             ' | evolucoes: ', cast(quantidade_evolucoes as string), ' vs ', cast(array_length(evolucoes) as string)
         ) as motivo
-    from {{ ref('int_resumo_centro_pop') }}
+    from {{ ref('int_resumo') }}
     where
         quantidade_atendimentos != array_length(atendimentos)
         or quantidade_evolucoes != array_length(evolucoes)

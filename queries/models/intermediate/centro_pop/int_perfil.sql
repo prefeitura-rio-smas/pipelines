@@ -4,14 +4,14 @@ with atendimentos as (
 ),
 
 perfil_geral as (
-    {{ perfil_centro_pop(ref('int_registros_centro_pop'), 'atendimentos', ref('dim_usuarios')) }}
+    {{ perfil(ref('int_registros'), 'atendimentos', ref('dim_usuarios')) }}
 ),
 
 unidades_usuario as (
     select distinct
         id_usuario,
         id_unidade
-    from {{ ref('int_registros_centro_pop') }}
+    from {{ ref('int_registros') }}
     where id_unidade is not null
     union distinct
     select distinct
@@ -30,7 +30,7 @@ registros_escopo as (
                 coalesce(cast(coalesce(r.id_unidade, u.id_unidade) as string), '')
             ) as id_usuario
         )
-    from {{ ref('int_registros_centro_pop') }} as r
+    from {{ ref('int_registros') }} as r
     left join unidades_usuario as u
         on r.abrangencia = 'pessoa' and r.id_unidade is null and r.id_usuario = u.id_usuario
 ),
@@ -49,7 +49,7 @@ usuarios_escopo as (
     select id_usuario from atendimentos_escopo
 ),
 
-perfil_scoped as ({{ perfil_centro_pop('registros_escopo', 'atendimentos_escopo', 'usuarios_escopo') }}),
+perfil_scoped as ({{ perfil('registros_escopo', 'atendimentos_escopo', 'usuarios_escopo') }}),
 
 participacoes as (
     select * from registros_escopo

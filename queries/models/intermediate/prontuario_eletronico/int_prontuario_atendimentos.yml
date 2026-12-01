@@ -1,7 +1,7 @@
 version: 2
 models:
-  - name: int_acolherio_atendimentos
-    description: Seleção materializada de participações dos raws do AcolheRio com os rankings e filtros da busca programada.
+  - name: int_prontuario_atendimentos
+    description: Seleção materializada de participações de atendimento a partir de int_atendimentos, com o enriquecimento e os rankings determinísticos do Prontuário Eletrônico.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

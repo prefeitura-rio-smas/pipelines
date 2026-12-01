@@ -105,11 +105,11 @@ Use um identificador novo a cada candidata completa. O exemplo usa o dataset
 ```bash
 dbt build --project-dir queries --profiles-dir queries --target ci \
     --vars '{schema_id: prontuario_homologacao_001}' \
-    --select +prontuario_eletronico int_prontuario_atendimentos
+    --select +prontuario_eletronico
 ```
 
-O Prontuário calcula as participações de forma independente a partir dos modelos
-`raw_*` em `int_acolherio_atendimentos`, com desempate determinístico. A consulta
+O Prontuário calcula as participações de forma independente a partir de
+`int_atendimentos` em `int_prontuario_atendimentos`, com desempate determinístico. A consulta
 programada legada (`dashboard_acolherio.dev_atendimentos`) não é alterada pelo
 repositório; eventuais divergências pontuais entre as duas fontes em classificações
 de profissionais com múltiplos CBOs ou vínculos familiares simultâneos decorrem do

@@ -22,7 +22,7 @@ registros as (
             when r.tipo_registro = 'participacao' then r.data_presenca
             else coalesce(safe_cast(r.data_ocorrencia as date), safe_cast(r.data_registro as date))
         end as data_evento
-    from {{ ref('int_registros_centro_pop') }} as r
+    from {{ ref('int_registros') }} as r
 ),
 
 atendimentos as (
@@ -143,9 +143,9 @@ atendimentos_escopo as (
     ),
 {% endfor %}
 
-perfil_scoped as ({{ perfil_centro_pop('registros_escopo', 'atendimentos_escopo', 'usuarios_escopo') }}),
+perfil_scoped as ({{ perfil('registros_escopo', 'atendimentos_escopo', 'usuarios_escopo') }}),
 
-atendimentos_tecnicos as ({{ datas_atendimentos_tecnicos_centro_pop() }}),
+atendimentos_tecnicos as ({{ datas_atendimentos_tecnicos() }}),
 
 ultimo_tecnico as (
     select

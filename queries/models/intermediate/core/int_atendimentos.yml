@@ -11,3 +11,12 @@ models:
           combination_of_columns:
             - id_atendimento_modulo
             - id_profissional
+    columns:
+      - name: modulo
+        description: "Código curto do módulo de origem ('f' para família, 'u' para usuário)."
+      - name: id_familia
+        description: "ID da família registrado no atendimento (preenchido no módulo família; NULL no módulo usuário)."
+      - name: data_cadastro_atendimento
+        description: "Data de cadastro do registro de atendimento no sistema (datcadast)."
+      - name: id_login_cadastro
+        description: "ID da conta que cadastrou o atendimento (seqlogincad)."

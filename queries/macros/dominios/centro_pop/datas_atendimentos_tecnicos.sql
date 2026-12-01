@@ -1,4 +1,4 @@
-{% macro datas_atendimentos_tecnicos_centro_pop() %}
+{% macro datas_atendimentos_tecnicos() %}
     select
         e.id_usuario,
         e.id_unidade,

@@ -86,7 +86,7 @@ with linhas_preparadas as (
         b._id_tipo_atendimento,
         b._flag_cancelado,
         c.codigo_cbo as _codigo_cbo
-    from {{ ref('int_acolherio_atendimentos') }} as b
+    from {{ ref('int_prontuario_atendimentos') }} as b
     left join cbos as c on b.profissional_id = c.id_profissional and b.profissional_cbo_original = c.descricao
 
 ),
