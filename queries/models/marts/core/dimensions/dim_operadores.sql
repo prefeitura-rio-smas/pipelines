@@ -12,7 +12,8 @@ profissionais as (
     select * from {{ ref('int_profissionais') }}
 )
 
-select
+-- ST06: mantém a ordem de colunas do contrato atual (nome_operador e eixos).
+select  -- noqa: ST06
     ope.login_operadores,
     ope.id_login,
     upper(ope.nome_operador) as nome_operador,
