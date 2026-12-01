@@ -53,6 +53,9 @@ models:
           os campos multi-valor são ARRAY<STRING> dentro do struct de cada busca.
           possui_busca (uso: ARRAY_LENGTH(busca_ativa) > 0) não fica como coluna — deriva do array.
           Campos de cada struct:
+          - cras: string. Unidade que REGISTROU a busca ativa no prontuário
+            (fct_evolucoes.id_unidade -> dim_unidades.nome_unidade). É a unidade da evolução,
+            não o território de residência da família. NULL quando a evolução não tem unidade.
           - data: date. Data digitada no formulário (safe.parse_date '%d/%m/%Y'). NULL NAQUELA
             busca se a data for inválida (ex.: 06/08/25026) — a evolução é PRESERVADA no array
             com data NULL, não descartada, e as buscas anteriores NÃO são afetadas.

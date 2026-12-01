@@ -25,11 +25,14 @@
 --   feitas pela família (todas as evoluções do formulário
 --   '1. Pequenos Cariocas - Busca Ativa', codigo_abrangencia=20), em ordem
 --   cronológica (data_evolucao, id_evolucao). Cada struct = 1 busca, com
---   campos: data (DATE - NULL se a data digitada for inválida, ex. 06/08/25026;
---   a evolução é PRESERVADA no array com data NULL, não descartada),
---   tipo (ARRAY), familia_localizada (BOOL), motivo_nao_localizada (ARRAY),
---   protocolo_violado (ARRAY). NÃO existe mais 'última busca' - a lista expõe
---   o histórico completo; possui_busca deriva de ARRAY_LENGTH(busca_ativa) > 0.
+--   campos: cras (STRING - unidade que registrou a evolução, via
+--   fct_evolucoes.id_unidade -> dim_unidades.nome_unidade; NULL se a evolução
+--   não tiver unidade), data (DATE - NULL se a data digitada for inválida,
+--   ex. 06/08/25026; a evolução é PRESERVADA no array com data NULL, não
+--   descartada), tipo (ARRAY), familia_localizada (BOOL),
+--   motivo_nao_localizada (ARRAY), protocolo_violado (ARRAY). NÃO existe mais
+--   'última busca' - a lista expõe o histórico completo; possui_busca deriva de
+--   ARRAY_LENGTH(busca_ativa) > 0.
 -- Versão _dev para validação
 
 {{ config(
@@ -229,26 +232,29 @@ documentacao_civil_encaminhamentos as (
 -- '1. Pequenos Cariocas - Busca Ativa' (codigo_abrangencia=20), pivotando os
 -- campos do formulário (parser HTML). Data digitada inválida (ex.: 06/08/25026)
 -- vira NULL NAQUELA evolução via safe.parse_date - a evolução NÃO é descartada.
+-- cras = unidade que REGISTROU a evolução (fct_evolucoes.id_unidade ->
+-- dim_unidades.nome_unidade), não o território de residência da família.
 buscas_ativas_evolucoes as (
     select
-        id_familia,
-        id_evolucao,
-        data_evolucao,
-        safe.parse_date('%d/%m/%Y', data_raw) as data,
+        b.id_familia,
+        b.id_evolucao,
+        b.data_evolucao,
+        du.nome_unidade as cras,
+        safe.parse_date('%d/%m/%Y', b.data_raw) as `data`,
         array(
             select trim(x)
-            from unnest(split(ifnull(tipo_raw, ''), ',')) as x
+            from unnest(split(coalesce(b.tipo_raw, ''), ',')) as x
             where trim(x) != ''
         ) as tipo,
-        familia_localizada_raw = 'Sim' as familia_localizada,
+        b.familia_localizada_raw = 'Sim' as familia_localizada,
         array(
             select trim(x)
-            from unnest(split(ifnull(motivo_raw, ''), ',')) as x
+            from unnest(split(coalesce(b.motivo_raw, ''), ',')) as x
             where trim(x) != ''
         ) as motivo_nao_localizada,
         array(
             select trim(x)
-            from unnest(split(ifnull(protocolo_raw, ''), ',')) as x
+            from unnest(split(coalesce(b.protocolo_raw, ''), ',')) as x
             where trim(x) != ''
         ) as protocolo_violado
     from (
@@ -256,6 +262,7 @@ buscas_ativas_evolucoes as (
             id_familia,
             id_evolucao,
             data_evolucao,
+            id_unidade,
             max(case when label like '%Data em que a Busca Ativa%' then valor end) as data_raw,
             max(case when label like '%Tipo de busca ativa%' then valor end) as tipo_raw,
             max(case when label like '%Família localizada%' then valor end) as familia_localizada_raw,
@@ -263,13 +270,14 @@ buscas_ativas_evolucoes as (
             max(case when label like '%Protocolo violado%' then valor end) as protocolo_raw
         from {{ extrair_campos_html_evolucao(
             source_relation = ref('fct_evolucoes'),
-            id_cols = ['id_evolucao', 'id_familia', 'data_evolucao'],
+            id_cols = ['id_evolucao', 'id_familia', 'data_evolucao', 'id_unidade'],
             col_html = 'descricao_evolucao',
             extra_where = 'codigo_abrangencia = 20'
         ) }}
         where titulo_formulario = '1. Pequenos Cariocas - Busca Ativa'
-        group by id_familia, id_evolucao, data_evolucao
-    )
+        group by id_familia, id_evolucao, data_evolucao, id_unidade
+    ) as b
+    left join {{ ref('dim_unidades') }} as du on b.id_unidade = du.id_unidade
 ),
 
 -- Agrega TODAS as buscas por família em ARRAY<STRUCT>, em ordem cronológica
@@ -286,7 +294,8 @@ buscas_ativas_por_familia as (
                 tipo,
                 familia_localizada,
                 motivo_nao_localizada,
-                protocolo_violado
+                protocolo_violado,
+                cras
             )
             order by data_evolucao, id_evolucao
         ) as busca_ativa
