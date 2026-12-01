@@ -506,3 +506,21 @@ end
     else 'Não Informado'
   end
 {% endmacro %}
+
+-- Catálogo indqualativ: qual_atividade.ini (mapeamento inferido de atividades remuneradas).
+{% macro map_coluna_atividade_trabalho(coluna) %}
+  case {{ coluna }}
+    when '1' then 'Aprendiz'
+    when '2' then 'Empregado com carteira de trabalho assinada'
+    when '3' then 'Empregado sem carteira de trabalho assinada'
+    when '4' then 'Empregador'
+    when '5' then 'Estagiário'
+    when '6' then 'Militar ou servidor público'
+    when '7' then 'Trabalhador doméstico com carteira de trabalho assinada'
+    when '8' then 'Trabalhador doméstico sem carteira de trabalho assinada'
+    when '9' then 'Trabalhador não remunerado'
+    when '10' then 'Trabalhador por conta própria (autônomo)'
+    when '11' then 'Trabalhador temporário em área rural'
+    when '12' then 'Trabalhador ilegal'
+  end
+{% endmacro %}

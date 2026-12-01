@@ -116,23 +116,6 @@ de profissionais com múltiplos CBOs ou vínculos familiares simultâneos decorr
 `ROW_NUMBER()` sem desempate determinístico na consulta legada, preservando o mesmo
 total de atendimentos elegíveis.
 
-Compare os cartões por unidade, mês e e-mail. Após o aceite, promova a candidata
-e registre o commit, os IDs dos jobs e o resultado.
-
-```bash
-dbt run-operation publicar_prontuario_dev --project-dir queries --profiles-dir queries \
-    --target dev --args '{schema_candidata: ci_prontuario_homologacao_001}'
-```
-
-A operação compara o schema aninhado e as chaves, cria um snapshot da publicação
-anterior com retenção de sete dias e registra a versão da candidata na mesma
-transação que reconcilia as linhas. Mantenha cada candidata em um dataset novo
-e preserve-a durante a homologação. Uma repetição da mesma versão retorna zero
-linhas alteradas. Para ensaiar, passe `schema_destino` com o nome de outro dataset
-isolado `ci_prontuario_*`. Para recuperar uma publicação, copie o snapshot
-registrado no log para uma nova candidata isolada, confira schema e chaves e
-promova-a pela mesma operação.
-
 #### Famílias atendidas
 
 No cartão do Looker, conte os IDs distintos de famílias com uma participação elegível no recorte. A data, a unidade e a classificação são as da participação da própria família. Calcule a contagem distinta no recorte inteiro, pois a mesma família pode aparecer em várias unidades. A consulta abaixo valida a métrica com duas datas inclusivas e a identidade autenticada do visualizador.
