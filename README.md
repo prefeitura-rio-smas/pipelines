@@ -91,38 +91,71 @@ Nossas pipelines são definidas na pasta `pipelines/`. Para rodar ou testar loca
 
 #### Transformação diária do Prontuário
 
-O deployment existente inclui o Prontuário via `dbt build --select +tag:daily`.
+O deployment usa `dbt build --select +tag:daily`. Em staging, o dbt materializa
+`rj-smas-dev.relatorio.prontuario_eletronico`. A publicação consumida em
+`rj-smas-dev.abordagem.prontuario_eletronico` recebe a candidata por promoção manual.
 
-Antes da publicação em desenvolvimento, valide a autorização no ambiente isolado com uma conta de uma única unidade, uma conta sem permissão e uma identidade vazia. Registre o commit e os resultados da homologação. Preserve uma cópia recuperável da publicação atual antes da primeira promoção incremental.
+Antes da publicação em desenvolvimento, valide a autorização no ambiente isolado
+com uma conta de uma única unidade, uma conta sem permissão e uma identidade vazia.
+Registre o commit e os resultados da homologação.
 
-Para a homologação, execute o build como job dbt e use um identificador de execução novo a cada candidata completa. Por exemplo, `schema_id: prontuario_homologacao_001` gera `rj-smas-dev.ci_prontuario_homologacao_001`.
+Use um identificador novo a cada candidata completa. Para comparar os dois
+caminhos, fixe a mesma versão dos raws e copie a planilha `filtro_email_dev` para
+o dataset isolado. Por exemplo, `schema_id: prontuario_homologacao_001` gera
+`rj-smas-dev.ci_prontuario_homologacao_001`.
 
 ```bash
 dbt build --project-dir queries --profiles-dir queries --target ci \
-    --vars '{schema_id: prontuario_homologacao_001}' --select +prontuario_eletronico int_prontuario_atendimentos
+    --vars '{schema_id: prontuario_homologacao_001, dashboard_acolherio_schema: ci_prontuario_homologacao_001}' \
+    --select +prontuario_eletronico int_prontuario_atendimentos
 ```
 
-O Prontuário usa as participações de `int_acolherio_atendimentos`, materializadas
-a partir dos raws e da planilha de apoio. A consulta agendada usa as mesmas regras
-de seleção. Sua saída serve de referência na homologação opcional.
+O Prontuário usa as participações de `int_acolherio_atendimentos`. Gere o SQL da
+consulta das 05h00 a partir do mesmo modelo sempre que suas fontes ou sua regra
+de seleção mudarem. O gerador incorpora os raws e preserva as colunas de
+`dashboard_acolherio.dev_atendimentos`.
 
-Para homologar, congele a saída da programada, os raws e a planilha de apoio.
-Coloque a cópia de `dev_atendimentos` em um dataset isolado e passe o nome em
-`programada_prontuario_schema`. Use `dashboard_acolherio_schema` para a cópia
-da planilha. Com `validar_familias_com_programada: true`, o build também compara
-os conjuntos de famílias com a saída congelada.
+```bash
+dbt compile --project-dir queries --profiles-dir queries --target staging \
+    --no-introspect --no-populate-cache --select +int_acolherio_atendimentos
+python queries/scheduled/render_atendimentos.py queries/target/manifest.json \
+    > queries/scheduled/atendimentos.sql
+```
 
-Compare a candidata com a fotografia, por mês e unidade, incluindo identidade e
-multiplicidade das participações, famílias, cadastrantes, executores e classificação.
-Após o aceite, preserve uma cópia recuperável da publicação, promova a candidata
-e valide os cartões no BigQuery e no Looker.
+Para homologar a programada, compile com a fotografia dos raws usada no build e
+com `dashboard_acolherio_schema` apontando para a mesma cópia da planilha. Gere a
+SQL com `--schema-destino ci_prontuario_homologacao_001` em um arquivo temporário.
+Execute essa consulta no BigQuery e aponte `programada_prontuario_schema` para
+o dataset que recebeu `dev_atendimentos`.
+
+```bash
+dbt test --project-dir queries --profiles-dir queries --target ci \
+    --vars '{schema_id: prontuario_homologacao_001, programada_prontuario_schema: ci_prontuario_homologacao_001, validar_paridade_com_programada: true}' \
+    --select validar_paridade_programada
+```
+
+Compare os cartões por unidade e mês com o mesmo filtro de acesso. Após o aceite,
+promova a candidata e registre a versão homologada e o resultado no BigQuery.
 
 ```bash
 dbt run-operation publicar_prontuario_dev --project-dir queries --profiles-dir queries \
     --target dev --args '{schema_candidata: ci_prontuario_homologacao_001}'
 ```
 
-A operação publica em `rj-smas-dev.abordagem.prontuario_eletronico` e registra a versão da candidata na mesma transação que insere, atualiza e exclui linhas. Para ensaiar a publicação, passe `schema_destino` com o nome de outro dataset isolado `ci_prontuario_*`. Em conflito de atualização concorrente, repita a operação com a mesma candidata após a conclusão da carga mais recente.
+A operação compara o schema aninhado e as chaves, cria um snapshot da publicação
+anterior com retenção de sete dias e registra a versão da candidata na mesma
+transação que reconcilia as linhas. Mantenha cada candidata em um dataset novo
+e preserve-a durante a homologação. Uma repetição da mesma versão retorna zero
+linhas alteradas. Para ensaiar, passe `schema_destino` com o nome de outro dataset
+isolado `ci_prontuario_*`. Para recuperar uma publicação, copie o snapshot
+registrado no log para uma nova candidata isolada, confira schema e chaves e
+promova-a pela mesma operação.
+
+Após a autorização para o rollout, guarde a SQL ativa e substitua-a pelo artefato
+homologado no agendamento `acolherio_atendimentos_dev`. Confira a primeira
+execução das 05h00 e repita a paridade com fontes congeladas caso os horários de
+captura sejam diferentes. Se a carga falhar ou quebrar o contrato, restaure a SQL
+anterior no agendamento.
 
 #### Famílias atendidas
 
