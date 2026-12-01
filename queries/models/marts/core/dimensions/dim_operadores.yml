@@ -37,6 +37,8 @@ models:
         description: "Código do tipo de acesso personalizado (indtypeacess da gh_contas)."
       - name: status_conta_codigo
         description: "Código do status da conta (indstatuser da gh_contas)."
+      - name: status_conta
+        description: "Status da conta em texto: Inativo (0), Ativo (1), Trocar senha (2), Bloqueado (3), Atualizar cadastro (4), Aceitar Termo de Uso (5). Não informado para códigos fora dessa lista."
       - name: data_cadastro
         description: "Data de cadastro da conta."
       - name: data_ultimo_acesso
@@ -56,7 +58,7 @@ models:
       - name: email_filtro
         description: "Email único da unidade usado para filtros de BI."
       - name: flag_unidade_ativa
-        description: "Status ativo/inativo da unidade (BOOLEAN)."
+        description: "Status ativo/inativo da unidade em texto (Sim/Não). Nulo quando a unidade não é informada."
       - name: id_tipo_unidade
         description: "ID do tipo de unidade."
       - name: nome_tipo
@@ -80,7 +82,9 @@ models:
       - name: telefone
         description: "Telefone do profissional."
       - name: flag_ativo
-        description: "Indicador de profissional ativo (Sim/Não)."
+        description: "Indicador de profissional ativo em texto (Sim/Não), convertido de flag_ativo_codigo."
+      - name: flag_ativo_codigo
+        description: "Código original de ativo do profissional na origem (S/N)."
       - name: qtde_cbos
         description: "Quantidade de CBOs do profissional."
       - name: codigos_cbo
