@@ -15,7 +15,7 @@ profissionais as (
 select
     ope.login_operadores,
     ope.id_login,
-    ope.nome_operador,
+    upper(ope.nome_operador) as nome_operador,
     ope.email,
     ope.cpf,
     ope.nivel_conta,
@@ -39,6 +39,11 @@ select
     ope.flag_eixo_adulto,
     ope.flag_eixo_familia,
     ope.flag_eixo_idoso,
+    coalesce(array_to_string([
+        if(ope.flag_eixo_adulto = 'Sim', 'Eixo Adulto', null),
+        if(ope.flag_eixo_familia = 'Sim', 'Eixo Família', null),
+        if(ope.flag_eixo_idoso = 'Sim', 'Eixo Idoso', null)
+    ], '; '), '') as eixos,
     p.id_profissional,
     p.flag_sem_conta,
     p.telefone,
