@@ -27,7 +27,7 @@ with source as (
         datcadast as data_cadastro,
         numrg as numero_rg_cadastro,
         dsccns as nis_cadastro
-    from {{ source('brutos_acolherio_staging', 'gh_cidadao_pac') }}
+    from {{ prontuario_fonte_atendimentos(source('brutos_acolherio_staging', 'gh_cidadao_pac')) }}
 )
 
 select * from source

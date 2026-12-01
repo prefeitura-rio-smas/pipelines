@@ -99,34 +99,43 @@ Antes da publicação em desenvolvimento, valide a autorização no ambiente iso
 com uma conta de uma única unidade, uma conta sem permissão e uma identidade vazia.
 Registre o commit e os resultados da homologação.
 
-Use um identificador novo a cada candidata completa. Para comparar os dois
-caminhos, fixe a mesma versão dos raws e copie a planilha `filtro_email_dev` para
-o dataset isolado. Por exemplo, `schema_id: prontuario_homologacao_001` gera
+Use um identificador novo a cada candidata completa. Informe a data da execução
+da programada em `prontuario_data_referencia`. O build isolado lê as fontes de
+atendimentos e a tabela `filtro_email_dev` como estavam às 05h00 de São Paulo e
+calcula a idade dos atendimentos com essa data. Use uma data dentro da janela de
+leitura histórica do BigQuery. O exemplo usa 1º de dezembro de 2026 e o dataset
 `rj-smas-dev.ci_prontuario_homologacao_001`.
 
 ```bash
 dbt build --project-dir queries --profiles-dir queries --target ci \
-    --vars '{schema_id: prontuario_homologacao_001, dashboard_acolherio_schema: ci_prontuario_homologacao_001}' \
+    --vars '{schema_id: prontuario_homologacao_001, prontuario_data_referencia: "2026-12-01"}' \
     --select +prontuario_eletronico int_prontuario_atendimentos
 ```
 
 O Prontuário usa as participações de `int_acolherio_atendimentos`. Gere o SQL da
 consulta das 05h00 a partir do mesmo modelo sempre que suas fontes ou sua regra
 de seleção mudarem. O gerador incorpora os raws e preserva as colunas de
-`dashboard_acolherio.dev_atendimentos`.
+`dashboard_acolherio.dev_atendimentos`. A data de `@run_time` em São Paulo define
+o mesmo corte das 05h00 usado pelo build da Medallion.
 
 ```bash
 dbt compile --project-dir queries --profiles-dir queries --target staging \
+    --vars '{prontuario_gerar_programada: true}' \
     --no-introspect --no-populate-cache --select +int_acolherio_atendimentos
 python queries/scheduled/render_atendimentos.py queries/target/manifest.json \
     > queries/scheduled/atendimentos.sql
 ```
 
-Para homologar a programada, compile com a fotografia dos raws usada no build e
-com `dashboard_acolherio_schema` apontando para a mesma cópia da planilha. Gere a
-SQL com `--schema-destino ci_prontuario_homologacao_001` em um arquivo temporário.
-Execute essa consulta no BigQuery e aponte `programada_prontuario_schema` para
-o dataset que recebeu `dev_atendimentos`.
+Para homologar a programada, gere a SQL no mesmo dataset isolado e passe
+`@run_time` com o horário lógico da data usada no build. O horário de 08h00 UTC
+corresponde a 05h00 de São Paulo na data do exemplo.
+
+```bash
+python queries/scheduled/render_atendimentos.py queries/target/manifest.json \
+    --schema-destino ci_prontuario_homologacao_001 > /tmp/prontuario_homologacao_001.sql
+bq --project_id=rj-smas-dev --location=US query --use_legacy_sql=false \
+    --parameter=run_time:TIMESTAMP:2026-12-01T08:00:00Z < /tmp/prontuario_homologacao_001.sql
+```
 
 ```bash
 dbt test --project-dir queries --profiles-dir queries --target ci \
@@ -134,8 +143,8 @@ dbt test --project-dir queries --profiles-dir queries --target ci \
     --select validar_paridade_programada
 ```
 
-Compare os cartões por unidade e mês com o mesmo filtro de acesso. Após o aceite,
-promova a candidata e registre a versão homologada e o resultado no BigQuery.
+Compare os cartões por unidade, mês e e-mail. Após o aceite, promova a candidata
+e registre o commit, a data de referência, os IDs dos jobs e o resultado.
 
 ```bash
 dbt run-operation publicar_prontuario_dev --project-dir queries --profiles-dir queries \
@@ -152,10 +161,11 @@ registrado no log para uma nova candidata isolada, confira schema e chaves e
 promova-a pela mesma operação.
 
 Após a autorização para o rollout, guarde a SQL ativa e substitua-a pelo artefato
-homologado no agendamento `acolherio_atendimentos_dev`. Confira a primeira
-execução das 05h00 e repita a paridade com fontes congeladas caso os horários de
-captura sejam diferentes. Se a carga falhar ou quebrar o contrato, restaure a SQL
-anterior no agendamento.
+homologado no agendamento `acolherio_atendimentos_dev`. Use um snapshot da tabela
+publicada como ponto de recuperação. Confira a primeira execução das 05h00 e
+homologue a candidata da Medallion para a mesma referência. Em caso de erro no
+job, no schema ou na paridade, suspenda a promoção e restaure a SQL anterior.
+Se a nova execução já tiver substituído a tabela, restaure a saída pelo snapshot.
 
 #### Famílias atendidas
 

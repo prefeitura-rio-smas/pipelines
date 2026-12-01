@@ -27,6 +27,8 @@ def render(manifest, schema_destino="dashboard_acolherio"):
     if not model.get("compiled_code"):
         raise ValueError("Compile +int_acolherio_atendimentos antes de gerar a consulta.")
     sql = model["compiled_code"].strip()
+    if "@run_time" not in sql:
+        raise ValueError("Compile com prontuario_gerar_programada: true para fixar a data da execução.")
     for key in sorted(model["depends_on"]["nodes"]):
         raw = nodes[key]
         if not raw["name"].startswith("raw_") or any(
@@ -39,6 +41,8 @@ def render(manifest, schema_destino="dashboard_acolherio"):
         if not raw.get("compiled_code"):
             raise ValueError(f"Compile +int_acolherio_atendimentos para incluir {raw['name']}.")
         raw_sql = raw["compiled_code"].strip()
+        if "for system_time as of" not in raw_sql.lower() or "@run_time" not in raw_sql:
+            raise ValueError(f"{raw['name']} precisa ler a fonte na referência de @run_time.")
         sql = sql.replace(relation, f"(\n{raw_sql}\n)")
     sql = "\n".join(line.rstrip() for line in sql.splitlines())
     columns = ",\n    ".join(f"a.{name.lower()} as {name}" for name in PUBLIC_COLUMNS)

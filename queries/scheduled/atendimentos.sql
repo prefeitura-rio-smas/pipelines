@@ -81,7 +81,7 @@ with source as (
         horaent as hora_atendimento,
         dtsaida as data_saida,
         horasai as hora_saida,
-    from `rj-smas`.`brutos_acolherio_staging`.`gh_atendimentos`
+    from `rj-smas`.`brutos_acolherio_staging`.`gh_atendimentos` for system_time as of timestamp(datetime(date(@run_time, 'America/Sao_Paulo'), time '05:00:00'), 'America/Sao_Paulo')
 )
 select
     *,
@@ -100,7 +100,7 @@ with source as (
         datentrada as data_entrada,
         datsaida as data_saida,
         parentesco_responsavel_familia as parentesco_responsavel
-    from  `rj-smas`.`brutos_acolherio_staging`.`gh_familias_membros`
+    from  `rj-smas`.`brutos_acolherio_staging`.`gh_familias_membros` for system_time as of timestamp(datetime(date(@run_time, 'America/Sao_Paulo'), time '05:00:00'), 'America/Sao_Paulo')
 )
 select * from source
 ) AS f ON b.id_paciente = f.id_paciente
@@ -142,7 +142,7 @@ with source as (
         horaent as hora_atendimento,
         dtsaida as data_saida,
         horasai as hora_saida,
-    from `rj-smas`.`brutos_acolherio_staging`.`gh_atend_familia`
+    from `rj-smas`.`brutos_acolherio_staging`.`gh_atend_familia` for system_time as of timestamp(datetime(date(@run_time, 'America/Sao_Paulo'), time '05:00:00'), 'America/Sao_Paulo')
 )
 select
     *,
@@ -226,8 +226,8 @@ enriquecidos AS (
         trim(regexp_replace(p.ponto_referencia, r'[,\s;]+', ' ')) AS referencia_ou_comunidade,
         c.descricao AS nome_atendimento_original,
         p.data_nascimento,
-        date_diff(current_date(), p.data_nascimento, YEAR)
-        - if(extract(DAYOFYEAR FROM p.data_nascimento) > extract(DAYOFYEAR FROM current_date()), 1, 0) AS idade,
+        date_diff(date(@run_time, 'America/Sao_Paulo'), p.data_nascimento, YEAR)
+        - if(extract(DAYOFYEAR FROM p.data_nascimento) > extract(DAYOFYEAR FROM date(@run_time, 'America/Sao_Paulo')), 1, 0) AS idade,
         CASE
             WHEN p.raca_cor = '01' THEN 'Branca'
             WHEN p.raca_cor = '02' THEN 'Preta'
@@ -303,7 +303,7 @@ with source as (
         datcadast as data_cadastro,
         numrg as numero_rg_cadastro,
         dsccns as nis_cadastro
-    from `rj-smas`.`brutos_acolherio_staging`.`gh_cidadao_pac`
+    from `rj-smas`.`brutos_acolherio_staging`.`gh_cidadao_pac` for system_time as of timestamp(datetime(date(@run_time, 'America/Sao_Paulo'), time '05:00:00'), 'America/Sao_Paulo')
 )
 
 select * from source
@@ -316,7 +316,7 @@ with source as (
         descatend as descricao,
         codabapront as codigo_aba_prontuario,
         descatend as tipo_atendimento_descricao
-    from `rj-smas`.`brutos_acolherio_staging`.`gh_tpatendimentos`
+    from `rj-smas`.`brutos_acolherio_staging`.`gh_tpatendimentos` for system_time as of timestamp(datetime(date(@run_time, 'America/Sao_Paulo'), time '05:00:00'), 'America/Sao_Paulo')
 )
 select * from source
 ) AS c ON b.id_tipo_atendimento = c.id_tipo_atendimento
@@ -334,7 +334,7 @@ with source as (
         seqtipous as id_tipo_unidade,
         emailprof as email_unidade,
         (indinativo <> 'S') as flag_unidade_ativa
-    from `rj-smas`.`brutos_acolherio_staging`.`gh_us`
+    from `rj-smas`.`brutos_acolherio_staging`.`gh_us` for system_time as of timestamp(datetime(date(@run_time, 'America/Sao_Paulo'), time '05:00:00'), 'America/Sao_Paulo')
 )
 
 select * from source
@@ -352,7 +352,7 @@ with source as (
         indstatuser as status_conta_codigo,
         datcadastro as data_cadastro,
         datultacess as data_ultimo_acesso
-    from `rj-smas`.`brutos_acolherio_staging`.`gh_contas`
+    from `rj-smas`.`brutos_acolherio_staging`.`gh_contas` for system_time as of timestamp(datetime(date(@run_time, 'America/Sao_Paulo'), time '05:00:00'), 'America/Sao_Paulo')
 )
 select * from source
 ) AS s ON b.id_login_cadastro = s.id_login
@@ -379,7 +379,7 @@ with source as (
         datultmodif as data_ultima_modificacao,
         emailprof as email,
         dsctel as telefone,
-    from `rj-smas`.`brutos_acolherio_staging`.`gh_prof`
+    from `rj-smas`.`brutos_acolherio_staging`.`gh_prof` for system_time as of timestamp(datetime(date(@run_time, 'America/Sao_Paulo'), time '05:00:00'), 'America/Sao_Paulo')
 )
 select * from source
 ) AS q ON b.id_profissional = q.id_profissional
@@ -389,7 +389,7 @@ with source as (
     select
         seqprof as id_profissional,
         codcbo as codigo_cbo
-    from `rj-smas`.`brutos_acolherio_staging`.`gh_profocup`
+    from `rj-smas`.`brutos_acolherio_staging`.`gh_profocup` for system_time as of timestamp(datetime(date(@run_time, 'America/Sao_Paulo'), time '05:00:00'), 'America/Sao_Paulo')
 )
 select * from source
 ) AS v ON q.id_profissional = v.id_profissional
@@ -399,7 +399,7 @@ with source as (
     select
         codcbo as codigo_cbo,
         dsccbo as descricao,
-    from `rj-smas`.`brutos_acolherio_staging`.`gh_cbo`
+    from `rj-smas`.`brutos_acolherio_staging`.`gh_cbo` for system_time as of timestamp(datetime(date(@run_time, 'America/Sao_Paulo'), time '05:00:00'), 'America/Sao_Paulo')
 )
 select * from source
 ) AS cb ON v.codigo_cbo = cb.codigo_cbo
@@ -455,7 +455,7 @@ with source as (
     select
         UNIDADE_ATENDIMENTO as unidade_atendimento,
         EMAIL as email
-    from `rj-smas-dev`.`dashboard_acolherio`.`filtro_email_dev`
+    from `rj-smas-dev`.`dashboard_acolherio`.`filtro_email_dev` for system_time as of timestamp(datetime(date(@run_time, 'America/Sao_Paulo'), time '05:00:00'), 'America/Sao_Paulo')
 )
 select * from source
 ) AS z ON a.unidade_atendimento = z.unidade_atendimento
@@ -516,7 +516,7 @@ with source as (
         datcadastr as data_cadastro,
         datcancel as data_cancelamento,
         indativo as indicador_ativo
-    from `rj-smas`.`brutos_acolherio_staging`.`gh_famil_projsociais`
+    from `rj-smas`.`brutos_acolherio_staging`.`gh_famil_projsociais` for system_time as of timestamp(datetime(date(@run_time, 'America/Sao_Paulo'), time '05:00:00'), 'America/Sao_Paulo')
 )
 select * from source
 )

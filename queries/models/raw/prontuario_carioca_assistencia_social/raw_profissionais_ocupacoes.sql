@@ -3,6 +3,6 @@ with source as (
     select
         seqprof as id_profissional,
         codcbo as codigo_cbo
-    from {{ source('brutos_acolherio_staging', 'gh_profocup') }}
+    from {{ prontuario_fonte_atendimentos(source('brutos_acolherio_staging', 'gh_profocup')) }}
 )
 select * from source

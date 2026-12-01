@@ -17,3 +17,6 @@ filtro_particao_cadunico = {% macro filtro_particao_cadunico() %}data_particao =
 # let SQLFluff lint the callers; dbt/BigQuery tests execute the complete real SQL.
 perfil_publico_centro_pop = {% macro perfil_publico_centro_pop(alias, listas_em_texto=false, indicadores_medicos=none) %}coalesce({{ alias }}.possui_registro_pai, '') as possui_registro_pai{% endmacro %}
 registros_centro_pop = {% macro registros_centro_pop() %}select 1 as id_usuario{% endmacro %}
+# Lint do modo padrão sem os parâmetros de execução do dbt e da programada.
+prontuario_data_atendimentos = {% macro prontuario_data_atendimentos() %}current_date(){% endmacro %}
+prontuario_fonte_atendimentos = {% macro prontuario_fonte_atendimentos(relacao) %}{{ relacao }}{% endmacro %}
