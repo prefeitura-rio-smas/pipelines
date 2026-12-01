@@ -154,9 +154,8 @@ where
     )
 ```
 
-Para configurar os dois cartões no Looker Studio, use as consultas de fonte da
-[Medallion](queries/operations/sql/looker_prontuario_medallion.sql) e da
-[programada](queries/operations/sql/looker_prontuario_programada.sql). Habilite
+Para configurar os dois cartões no Looker Studio, use uma consulta personalizada
+sobre `rj-smas-dev.abordagem.prontuario_eletronico` (Medallion). Habilite
 `DS_USER_EMAIL` na conexão e use `data_de_atendimento` no controle de período.
 Configure Famílias Atendidas como contagem distinta de `id_familia` e Outros
 Atendimentos como contagem de `id_usuario` com o filtro
