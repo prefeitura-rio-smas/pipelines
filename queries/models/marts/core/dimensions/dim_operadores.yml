@@ -24,7 +24,7 @@ models:
         tests:
           - not_null
       - name: nome_operador
-        description: "Nome da pessoa na conta de login (gh_contas.nompess)."
+        description: "Nome da pessoa na conta de login (gh_contas.nompess), em maiúsculas."
       - name: email
         description: "E-mail da conta do operador."
       - name: cpf
@@ -71,6 +71,8 @@ models:
         description: "Indica se a unidade atende eixo família (Sim/Não)."
       - name: flag_eixo_idoso
         description: "Indica se a unidade atende eixo idoso (Sim/Não)."
+      - name: eixos
+        description: "Eixos ativos da unidade na ordem Adulto, Família e Idoso, separados por ponto e vírgula e espaço. String vazia quando nenhum eixo está ativo."
       - name: id_profissional
         description: "ID natural do profissional vinculado à conta (seqprof da gh_prof). Nulo quando o operador não tem profissional."
       - name: flag_sem_conta
