@@ -240,21 +240,21 @@ buscas_ativas_evolucoes as (
         b.id_evolucao,
         b.data_evolucao,
         du.nome_unidade as cras,
-        safe.parse_date('%d/%m/%Y', b.data_raw) as data,
+        safe.parse_date('%d/%m/%Y', b.data_raw) as `data`,
         array(
             select trim(x)
-            from unnest(split(ifnull(b.tipo_raw, ''), ',')) as x
+            from unnest(split(coalesce(b.tipo_raw, ''), ',')) as x
             where trim(x) != ''
         ) as tipo,
         b.familia_localizada_raw = 'Sim' as familia_localizada,
         array(
             select trim(x)
-            from unnest(split(ifnull(b.motivo_raw, ''), ',')) as x
+            from unnest(split(coalesce(b.motivo_raw, ''), ',')) as x
             where trim(x) != ''
         ) as motivo_nao_localizada,
         array(
             select trim(x)
-            from unnest(split(ifnull(b.protocolo_raw, ''), ',')) as x
+            from unnest(split(coalesce(b.protocolo_raw, ''), ',')) as x
             where trim(x) != ''
         ) as protocolo_violado
     from (
