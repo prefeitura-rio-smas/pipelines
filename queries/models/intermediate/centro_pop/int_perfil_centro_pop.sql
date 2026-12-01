@@ -7,9 +7,32 @@ perfil_geral as (
     {{ perfil_centro_pop(ref('int_registros_centro_pop'), 'atendimentos', ref('dim_usuarios')) }}
 ),
 
+unidades_usuario as (
+    select distinct
+        id_usuario,
+        id_unidade
+    from {{ ref('int_registros_centro_pop') }}
+    where id_unidade is not null
+    union distinct
+    select distinct
+        p.id_usuario,
+        a.id_unidade
+    from atendimentos as p, unnest(p.atendimentos) as a
+    where a.id_unidade is not null
+),
+
 registros_escopo as (
-    select r.* replace (concat(cast(r.id_usuario as string), ':', coalesce(cast(r.id_unidade as string), '')) as id_usuario)
+    select
+        r.* replace (
+            concat(
+                cast(r.id_usuario as string),
+                ':',
+                coalesce(cast(coalesce(r.id_unidade, u.id_unidade) as string), '')
+            ) as id_usuario
+        )
     from {{ ref('int_registros_centro_pop') }} as r
+    left join unidades_usuario as u
+        on r.abrangencia = 'pessoa' and r.id_unidade is null and r.id_usuario = u.id_usuario
 ),
 
 atendimentos_escopo as (

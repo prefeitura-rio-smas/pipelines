@@ -1,5 +1,4 @@
 {{ config(materialized='table', tags=['planilha_unificada']) }}
-{% set data_referencia = prontuario_data_atendimentos() %}
 -- Materializa a seleção uma vez para que os consumidores compartilhem os mesmos desempates.
 -- Seleção de linhas de atendimento e profissional a partir dos raws do AcolheRio.
 -- Aplica os rankings da busca programada com desempate determinístico.
@@ -103,8 +102,8 @@ enriquecidos AS (
         trim(regexp_replace(p.ponto_referencia, r'[,\s;]+', ' ')) AS referencia_ou_comunidade,
         c.descricao AS nome_atendimento_original,
         p.data_nascimento,
-        date_diff({{ data_referencia }}, p.data_nascimento, YEAR)
-        - if(extract(DAYOFYEAR FROM p.data_nascimento) > extract(DAYOFYEAR FROM {{ data_referencia }}), 1, 0) AS idade,
+        date_diff(current_date('America/Sao_Paulo'), p.data_nascimento, YEAR)
+        - if(extract(DAYOFYEAR FROM p.data_nascimento) > extract(DAYOFYEAR FROM current_date('America/Sao_Paulo')), 1, 0) AS idade,
         CASE
             WHEN p.raca_cor = '01' THEN 'Branca'
             WHEN p.raca_cor = '02' THEN 'Preta'

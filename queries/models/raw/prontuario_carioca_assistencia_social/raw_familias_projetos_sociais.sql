@@ -8,6 +8,6 @@ with source as (
         datcadastr as data_cadastro,
         datcancel as data_cancelamento,
         indativo as indicador_ativo
-    from {{ prontuario_fonte_atendimentos(source('brutos_acolherio_staging', 'gh_famil_projsociais')) }}
+    from {{ source('brutos_acolherio_staging', 'gh_famil_projsociais') }}
 )
 select * from source

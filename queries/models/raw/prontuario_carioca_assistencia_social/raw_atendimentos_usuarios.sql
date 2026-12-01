@@ -18,7 +18,7 @@ with source as (
         horaent as hora_atendimento,
         dtsaida as data_saida,
         horasai as hora_saida,
-    from {{ prontuario_fonte_atendimentos(source('brutos_acolherio_staging', 'gh_atendimentos')) }}
+    from {{ source('brutos_acolherio_staging', 'gh_atendimentos') }}
 )
 select 
     *,

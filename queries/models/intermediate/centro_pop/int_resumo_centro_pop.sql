@@ -1,4 +1,4 @@
-{{ config(alias='centro_pop_mensal', schema='relatorio', materialized='table', tags=['centro_pop_mensal', 'planilha_unificada']) }}
+{{ config(alias='centro_pop_mensal', schema='marts' if target.name == 'prod' else 'relatorio', materialized='table', tags=['centro_pop_mensal', 'planilha_unificada']) }}
 {% set mes = var('centro_pop_mes', none) %}
 with cargas as (
     {% for tabela in ['gh_atendimentos', 'gh_atend_familia', 'gh_evolupac', 'gh_evolufamil', 'gh_ativ_paciente'] %}
@@ -98,7 +98,13 @@ registros_escopo as (
         r.* replace (u.id_usuario as id_usuario),
         u.mes
     from usuarios_escopo as u
-    inner join registros as r on u.id_cidadao = r.id_usuario and u.id_unidade = r.id_unidade
+    inner join registros as r
+        on
+            u.id_cidadao = r.id_usuario
+            and (
+                u.id_unidade = r.id_unidade
+                or (r.abrangencia = 'pessoa' and r.id_unidade is null)
+            )
     where
         r.data_evento <= u.limite
         and (r.data_registro is null or date(r.data_registro) <= u.limite)

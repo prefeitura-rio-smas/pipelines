@@ -21,7 +21,10 @@ select distinct
     e.tipo_evolucao,
     e.descricao_evolucao,
     a.nome_atividade,
-    coalesce(o.nome_operador, p.nome) as nome_profissional,
+    case
+        when e.origem_modulo = 'administrativa' then o.nome_operador
+        else p.nome
+    end as nome_profissional,
     coalesce(e.id_usuario, e.id_paciente_familia) as id_usuario,
     concat(e.origem_modulo, ':', cast(e.id_evolucao as string)) as id_evolucao_modulo
     {% if incluir_nivel_conta %}

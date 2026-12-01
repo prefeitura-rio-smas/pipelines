@@ -1,4 +1,4 @@
-{{ config(alias='dim_centro_pop', schema='gerenciamento__dbt', tags=['pu_dimensoes']) }}
+{{ config(alias='dim_centro_pop', schema='core' if target.name == 'prod' else 'gerenciamento__dbt', tags=['pu_dimensoes']) }}
 with perfil_geral as (
     select p.perfil_geral.*
     from {{ ref('int_perfil_centro_pop') }} as p

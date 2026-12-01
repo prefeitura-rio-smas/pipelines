@@ -9,13 +9,6 @@ sources:
       - name: filtro_email_dev
         description: "Planilha de filtro de e-mails por unidade de atendimento."
 
-  - name: programada_prontuario
-    description: "Referência externa para o teste opcional de paridade de famílias."
-    database: rj-smas-dev
-    schema: "{{ var('programada_prontuario_schema', 'dashboard_acolherio') }}"
-    tables:
-      - name: dev_atendimentos
-
   - name: subpse_acolhimento
     description: "Dataset externo com dados de SMS (Google Sheets) para apuração da meta de acolhimento."
     database: rj-smas-dev

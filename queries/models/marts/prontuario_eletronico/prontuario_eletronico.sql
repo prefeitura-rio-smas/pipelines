@@ -382,6 +382,32 @@ unidades_por_usuario as (
         from {{ origem }}
         {% if not loop.last %}union distinct{% endif %}
     {% endfor %}
+),
+
+detalhes_cadastro_unico as (
+    select
+        id_paciente,
+        matricula_certidao_nascimento
+    from {{ ref('raw_usuarios_detalhes') }}
+    qualify row_number() over (
+        partition by id_paciente
+        order by matricula_certidao_nascimento desc nulls last
+    ) = 1
+),
+
+medico_unico as (
+    select
+        id_usuario,
+        flag_uso_substancias_psicoativas,
+        flag_possui_comorbidade
+    from {{ ref('raw_usuarios_informacoes_medicas') }}
+    qualify row_number() over (
+        partition by id_usuario
+        order by
+            data_cadastro desc nulls last,
+            data_informacao_comorbidades desc nulls last,
+            id_unidade_cadastro desc nulls last
+    ) = 1
 )
 
 select
@@ -758,5 +784,5 @@ left join ultimo_atendimento_tecnico_centro_pop as ultimo_cp
         and vinculo.id_unidade is not distinct from ultimo_cp.id_unidade
 
 left join {{ ref('raw_usuarios') }} as cadastro on p.id_usuario = cadastro.id_paciente
-left join {{ ref('raw_usuarios_detalhes') }} as detalhes_cadastro on p.id_usuario = detalhes_cadastro.id_paciente
-left join {{ ref('raw_usuarios_informacoes_medicas') }} as medico on p.id_usuario = medico.id_usuario
+left join detalhes_cadastro_unico as detalhes_cadastro on p.id_usuario = detalhes_cadastro.id_paciente
+left join medico_unico as medico on p.id_usuario = medico.id_usuario
