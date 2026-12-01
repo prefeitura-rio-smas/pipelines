@@ -23,6 +23,15 @@ select  -- noqa: ST06
     ope.perfil_acesso,
     ope.tipo_acesso_codigo,
     ope.status_conta_codigo,
+    case ope.status_conta_codigo
+        when '0' then 'Inativo'
+        when '1' then 'Ativo'
+        when '2' then 'Trocar senha'
+        when '3' then 'Bloqueado'
+        when '4' then 'Atualizar cadastro'
+        when '5' then 'Aceitar Termo de Uso'
+        else 'Não informado'
+    end as status_conta,
     ope.data_cadastro,
     ope.data_ultimo_acesso,
     ope.dias_ultimo_acesso,
@@ -32,7 +41,10 @@ select  -- noqa: ST06
     ope.esfera,
     ope.email_unidade,
     ope.email_filtro,
-    ope.flag_unidade_ativa,
+    case
+        when ope.flag_unidade_ativa = true then 'Sim'
+        when ope.flag_unidade_ativa = false then 'Não'
+    end as flag_unidade_ativa,
     ope.id_tipo_unidade,
     ope.nome_tipo,
     ope.classe,
@@ -48,7 +60,11 @@ select  -- noqa: ST06
     p.id_profissional,
     p.flag_sem_conta,
     p.telefone,
-    p.flag_ativo,
+    case
+        when p.flag_ativo = 'S' then 'Sim'
+        when p.flag_ativo = 'N' then 'Não'
+    end as flag_ativo,
+    p.flag_ativo as flag_ativo_codigo,
     p.qtde_cbos,
     p.codigos_cbo,
     p.descricoes_cbo,
