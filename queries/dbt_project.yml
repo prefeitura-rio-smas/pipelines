@@ -48,6 +48,10 @@ models:
       +materialized: table
       +schema: "{{ 'marts' if target.name == 'prod' else 'relatorio' }}"
 
+      prontuario_eletronico:
+        +schema: "{{ var('prontuario_schema', 'abordagem' if target.name == 'prod' else 'relatorio') }}"
+        +tags: ["daily", "planilha_unificada"]
+
       core:
         # Star schema conformado: dims em dimensions/ e fatos em facts/ (thin
         # sobre os int_ de intermediate/core, com surrogate keys).
@@ -72,10 +76,6 @@ models:
           +schema: pic
           +tags: ["controle_cas"]
 
-        meta_ar_cpf:
-          +schema: "{{ 'pequenos_cariocas' if target.name == 'prod' else 'pic' }}"
-          +tags: ["meta_ar_cpf"]
-
       atividades:
         +tags: ["daily"]
 
@@ -84,9 +84,6 @@ models:
 
       rma_cras:
         +tags: ["monthly"]
-
-      centro_pop:
-        +tags: ["daily"]
 
       poc_paif:
         +materialized: table

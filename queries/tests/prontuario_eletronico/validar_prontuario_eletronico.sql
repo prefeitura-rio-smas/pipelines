@@ -1,0 +1,255 @@
+{{ config(tags=['planilha_unificada']) }}
+-- depends_on: {{ ref('int_acolherio_atendimentos') }}
+-- depends_on: {{ ref('int_resumo_centro_pop') }}
+-- depends_on: {{ ref('prontuario_eletronico') }}
+
+{% set campos_ranking = [
+    'seq_atendimento', 'modulo', 'data_cadastro_atendimento', 'id_usuario',
+    'id_familia', 'profissional_cbo', 'email'
+] %}
+
+with
+-- 1. Isolamento de unidades nas listas aninhadas da mart
+inconsistencias_unidades as (
+    {% for lista in ['projetos_sociais', 'atendimentos.registros', 'evolucoes.registros', 'centro_pop.registros', 'centro_pop.historico_mensal', 'creas.registros', 'alta_complexidade.registros'] %}
+        select
+            'unidade_inconsistente_{{ lista }}' as tipo_validacao,
+            cast(p.usuario.id_usuario as string) as identificador,
+            concat(
+                'id_unidade_linha=', coalesce(p.id_unidade, ''),
+                ' vs id_unidade_registro=', coalesce(cast(r.id_unidade as string), '')
+            ) as motivo
+        from {{ ref('prontuario_eletronico') }} as p, unnest(p.{{ lista }}) as r
+        where p.id_unidade != coalesce(cast(r.id_unidade as string), '')
+        {% if not loop.last %}union all{% endif %}
+    {% endfor %}
+),
+
+-- 2. Coerência de contadores e arrays no histórico mensal Centro POP
+inconsistencias_historico_mensal as (
+    select
+        'historico_mensal_contagem' as tipo_validacao,
+        concat(cast(id_usuario as string), '-', coalesce(cast(id_unidade as string), ''), '-', coalesce(cast(mes_referencia as string), '')) as identificador,
+        concat(
+            'atendimentos: ', cast(quantidade_atendimentos as string), ' vs ', cast(array_length(atendimentos) as string),
+            ' | evolucoes: ', cast(quantidade_evolucoes as string), ' vs ', cast(array_length(evolucoes) as string)
+        ) as motivo
+    from {{ ref('int_resumo_centro_pop') }}
+    where
+        quantidade_atendimentos != array_length(atendimentos)
+        or quantidade_evolucoes != array_length(evolucoes)
+),
+
+-- 3. Paridade de famílias referenciadas nas participações da pessoa na unidade
+familias_por_unidade as (
+    select
+        p.id_usuario_unidade,
+        cast(p.usuario.id_usuario as string) as id_usuario,
+        array(
+            select distinct trim(prof.id_familia_referencia) as id_familia
+            from unnest(p.atendimentos.registros) as a
+            cross join unnest(a.profissionais) as prof
+            where nullif(trim(prof.id_familia_referencia), '') is not null
+            order by id_familia
+        ) as esperadas,
+        array(
+            select trim(familia.id_familia) as id_familia
+            from unnest(p.familias) as familia
+            order by id_familia
+        ) as obtidas
+    from {{ ref('prontuario_eletronico') }} as p
+),
+
+inconsistencias_familias as (
+    select
+        'familias_nao_referenciadas' as tipo_validacao,
+        id_usuario_unidade as identificador,
+        concat('esperadas=', to_json_string(esperadas), ' vs obtidas=', to_json_string(obtidas)) as motivo
+    from familias_por_unidade
+    where to_json_string(esperadas) != to_json_string(obtidas)
+),
+
+-- 4. Teste unitário de lógica: desempate e desduplicação de participações em módulos
+ranking_casos as (
+    select [
+        struct(
+            42 as seq_atendimento, 'u' as modulo, 'N' as flag_cancelado, date '2026-01-02' as data_cadastro_atendimento,
+            42 as id_usuario, 10 as id_familia, 'Psicólogo' as profissional_cbo
+        ),
+        struct(42, 'f', 'N', date '2026-01-01', 42, 10, 'Psicólogo'),
+        struct(43, 'f', 'N', date '2026-01-01', 43, 10, 'Psicólogo'),
+        struct(43, 'u', null, null, 43, 10, 'Psicólogo'),
+        struct(44, 'u', 'S', date '2026-01-01', 44, 10, 'Psicólogo'),
+        struct(45, 'u', 'N', date '2026-01-03', 45, 10, 'Psicólogo'),
+        struct(46, 'f', 'N', date '2026-01-03', 45, 10, 'Psicólogo'),
+        struct(47, 'u', 'N', date '2026-01-03', 47, 10, 'Psicólogo'),
+        struct(47, 'f', 'N', date '2026-01-03', 47, 20, 'Psicólogo'),
+        struct(48, 'f', 'N', date '2026-01-03', 48, 20, 'Psicólogo'),
+        struct(48, 'f', 'N', date '2026-01-03', 48, 10, 'Psicólogo'),
+        struct(48, 'f', 'N', date '2026-01-03', 48, 10, 'Educador social'),
+        struct(48, 'f', 'N', date '2026-01-03', 48, 10, 'Educador social'),
+        struct(49, 'u', 'N', date '2026-01-01', 49, 10, 'Psicólogo'),
+        struct(49, 'u', 'N', date '2026-01-02', 50, 10, 'Psicólogo'),
+        struct(51, 'f', 'N', date '2026-01-03', 51, 10, 'Psicólogo'),
+        struct(52, 'u', 'N', date '2026-01-02', 51, 10, 'Psicólogo')
+    ] as eventos
+),
+
+ranking_linhas as (
+    select
+        evento.*,
+        posicao,
+        7 as profissional_id,
+        date '2026-01-01' as data_de_atendimento,
+        'Recepção' as nome_atendimento_original,
+        'CREAS' as unidade_atendimento,
+        '10:00' as hora_de_atendimento,
+        if(posicao = 12, 'z@example.test', 'a@example.test') as email,
+        concat(cast(evento.seq_atendimento as string), '-7') as id_atendimento
+    from ranking_casos, unnest(eventos) as evento with offset as posicao
+),
+
+ranking_candidatos as (
+    select * except (posicao)
+    from ranking_linhas
+    order by posicao
+),
+
+ranking_candidatos_invertidos as (
+    select * except (posicao)
+    from ranking_linhas
+    order by posicao desc
+),
+
+ranking_obtido as (
+    select
+        'direta' as ordem,
+        a.*
+    from ({{ selecionar_participacoes_atendimento('ranking_candidatos', campos_ranking, ['flag_cancelado']) }}) as a
+    union all
+    select
+        'inversa' as ordem,
+        a.*
+    from ({{ selecionar_participacoes_atendimento('ranking_candidatos_invertidos', campos_ranking, ['flag_cancelado']) }}) as a
+),
+
+ranking_esperado as (
+    select
+        evento.*,
+        ordem,
+        'a@example.test' as email
+    from unnest(['direta', 'inversa']) as ordem
+    cross join unnest([
+        struct(
+            42 as seq_atendimento, 'f' as modulo, 'N' as flag_cancelado, date '2026-01-01' as data_cadastro_atendimento,
+            42 as id_usuario, 10 as id_familia, 'Psicólogo' as profissional_cbo
+        ),
+        struct(43, 'u', null, null, 43, 10, 'Psicólogo'),
+        struct(44, 'u', 'S', date '2026-01-01', 44, 10, 'Psicólogo'),
+        struct(45, 'u', 'N', date '2026-01-03', 45, 10, 'Psicólogo'),
+        struct(47, 'f', 'N', date '2026-01-03', 47, 20, 'Psicólogo'),
+        struct(48, 'f', 'N', date '2026-01-03', 48, 10, 'Educador social'),
+        struct(49, 'u', 'N', date '2026-01-01', 49, 10, 'Psicólogo'),
+        struct(52, 'u', 'N', date '2026-01-02', 51, 10, 'Psicólogo')
+    ]) as evento
+),
+
+ranking_comparacao as (
+    select
+        ordem,
+        to_json_string((
+            select as struct
+                e.ordem,
+                e.* except (ordem)
+        )) as linha,
+        1 as diferenca
+    from ranking_esperado as e
+    union all
+    select
+        ordem,
+        to_json_string((select as struct a.* except (
+            profissional_id, data_de_atendimento, nome_atendimento_original, unidade_atendimento,
+            hora_de_atendimento, id_atendimento, cbo_unico_rank, atendimento_unico_rank
+        ))) as linha,
+        -1 as diferenca
+    from ranking_obtido as a
+),
+
+falhas_ranking as (
+    select
+        'ranking_atendimentos_modulos' as tipo_validacao,
+        concat(ordem, ':', linha) as identificador,
+        concat('saldo_divergente: ', cast(sum(diferenca) as string)) as motivo
+    from ranking_comparacao
+    group by ordem, linha
+    having sum(diferenca) != 0
+),
+
+-- 5. Teste unitário de lógica: agregação de serviços da família na unidade
+servicos_familia as (
+    select [
+        struct(
+            20 as id_unidade,
+            'Unidade B' as nome_unidade,
+            'Serviço B' as nome_servico,
+            date '2026-01-01' as data_cadastro,
+            cast(null as date) as data_cancelamento
+        ),
+        struct(
+            cast(null as int64), cast(null as string), 'Serviço sem unidade',
+            date '2026-01-02', cast(null as date)
+        )
+    ] as servicos
+),
+
+servicos_unidades as (
+    select id_unidade from unnest([10, 20, cast(null as int64)]) as id_unidade
+),
+
+servicos_candidato as (
+    select
+        u.id_unidade,
+        {{ servicos_da_familia_na_unidade('f.servicos', 'u.id_unidade') }} as servicos
+    from servicos_familia as f cross join servicos_unidades as u
+),
+
+falhas_servicos as (
+    select
+        'servicos_familia_na_unidade' as tipo_validacao,
+        'filtro_ou_nome_servico_invalido' as motivo,
+        coalesce(cast(id_unidade as string), 'null') as identificador
+    from servicos_candidato
+    where
+        array_length(servicos) != if(id_unidade = 20, 1, 0)
+        or (id_unidade = 20 and servicos[safe_offset(0)].nome_servico is distinct from 'Serviço B')
+)
+
+select
+    tipo_validacao,
+    identificador,
+    motivo
+from inconsistencias_unidades
+union all
+select
+    tipo_validacao,
+    identificador,
+    motivo
+from inconsistencias_historico_mensal
+union all
+select
+    tipo_validacao,
+    identificador,
+    motivo
+from inconsistencias_familias
+union all
+select
+    tipo_validacao,
+    identificador,
+    motivo
+from falhas_ranking
+union all
+select
+    tipo_validacao,
+    identificador,
+    motivo
+from falhas_servicos
