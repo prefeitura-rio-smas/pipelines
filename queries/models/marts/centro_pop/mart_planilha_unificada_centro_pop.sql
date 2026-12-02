@@ -138,18 +138,6 @@ familia_usuario as (
     ) = 1
 ),
 
-usuarios as (
-    select
-        du.*,
-        ru.uf_nascimento,
-        sm.serie_escolar,
-        safe_cast(det.data_cadunico as date) as data_cadunico_informada
-    from {{ ref('dim_usuarios') }} as du
-    left join {{ ref('raw_usuarios') }} as ru on du.id_usuario = ru.id_paciente
-    left join {{ ref('raw_usuarios_saude_mental') }} as sm on du.id_usuario = sm.id_paciente
-    left join {{ ref('raw_usuarios_detalhes') }} as det on du.id_usuario = det.id_paciente
-),
-
 -- IDs de evolução são qualificados pelo módulo para não misturar registros
 -- da família e do usuário que tenham o mesmo número na origem.
 evolucoes_centro_pop as (
@@ -626,7 +614,7 @@ final as (
             and e.id_unidade is not distinct from a.id_unidade
             and date_trunc(e.data_atendimento, month) is not distinct from a.mes_referencia
     inner join centro_pop as c on a.id_unidade = c.id_unidade
-    left join usuarios as u on a.id_usuario = u.id_usuario
+    left join {{ ref('dim_usuarios') }} as u on a.id_usuario = u.id_usuario
     left join familia_usuario as fam on a.id_usuario = fam.id_usuario
     left join ultimo_atendimento_tecnico as uat on a.id_usuario_unidade_mes = uat.id_usuario_unidade_mes
     left join pai_inclusao_mes as pim on a.id_usuario_unidade_mes = pim.id_usuario_unidade_mes
