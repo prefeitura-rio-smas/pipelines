@@ -103,7 +103,7 @@ models:
       - name: atendimentos.registros.elegivel_indicador
         description: Sim para CRAS, CREAS e CENTRO POP com unidade diferente de Negado; Não nos demais casos. Aplicar também os filtros do indicador.
       - name: usuario.bairro
-        description: Bairro informado no cadastro atual; NÃO INFORMADO quando nulo.
+        description: Bairro informado no cadastro atual; NÃO INFORMADO quando nulo ou vazio.
       - name: usuario.raca_cor
         description: Raça/cor traduzida do cadastro atual; NÃO INFORMADO quando nula.
       - name: creas

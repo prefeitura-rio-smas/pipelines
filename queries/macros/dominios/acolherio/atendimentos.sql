@@ -52,7 +52,7 @@ with base_atendimentos as (
         b.id_atendimento,
         b.modulo,
         b.data_atendimento,
-        cast(b.hora_atendimento as int64) as hora_atendimento,
+        safe_cast(b.hora_atendimento as int64) as hora_atendimento,
         b.id_tipo_atendimento,
         b.tipo_atendimento_descricao,
         b.id_profissional,
@@ -121,8 +121,7 @@ enriquecidos as (
         trim(regexp_replace(p.ponto_referencia, r'[,\s;]+', ' ')) as referencia_ou_comunidade,
         b.tipo_atendimento_descricao as nome_atendimento_original,
         p.data_nascimento,
-        date_diff(current_date('America/Sao_Paulo'), p.data_nascimento, year)
-        - if(extract(dayofyear from p.data_nascimento) > extract(dayofyear from current_date('America/Sao_Paulo')), 1, 0) as idade,
+        {{ calc_idade('p.data_nascimento', "current_date('America/Sao_Paulo')") }} as idade,
         case
             when p.raca_cor = '01' then 'Branca'
             when p.raca_cor = '02' then 'Preta'

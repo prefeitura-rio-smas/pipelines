@@ -456,7 +456,7 @@ select
         coalesce(cast(cadastro.nis_cadastro as string), '') as nis,
         cast('' as string) as flag_nis_ambiguo,
 
-        coalesce(cast(p.bairro as string), 'NÃO INFORMADO') as bairro,
+        coalesce(nullif(trim(cast(p.bairro as string)), ''), 'NÃO INFORMADO') as bairro,
         coalesce(p.logradouro, '') as logradouro,
         coalesce(p.numero_endereco, '') as numero,
         coalesce(p.complemento_endereco, '') as complemento,
