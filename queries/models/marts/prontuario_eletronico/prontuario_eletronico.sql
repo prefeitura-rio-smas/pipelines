@@ -10,7 +10,28 @@
 ] %}
 -- noqa: disable=ST06
 -- Contrato por assunto; identificadores públicos restritos aos campos autorizados.
-with familias_por_usuario as (
+with atendimentos_por_usuario as (
+    select
+        p.id_usuario,
+        a.id_unidade,
+        array_agg(
+            (select as struct a.* replace (
+                coalesce(cast(profissional.id_familia_referencia as string), '') as id_familia,
+                [profissional] as profissionais,
+                profissional.classificacao_atendimento as classificacao_atendimento
+            ))
+            order by pos_evento, pos_profissional
+        ) as atendimentos,
+        array_agg(distinct nullif(trim(cast(profissional.id_familia_referencia as string)), '') ignore nulls) as ids_familias_referenciadas
+    from (
+        {{ agrupar_atendimentos() }}
+    ) as p
+    cross join unnest(p.atendimentos) as a with offset as pos_evento
+    cross join unnest(a.profissionais) as profissional with offset as pos_profissional
+    group by p.id_usuario, a.id_unidade
+),
+
+familias_por_usuario as (
     with membros as (
         select distinct
             m.id_paciente as id_usuario,
@@ -75,10 +96,11 @@ with familias_por_usuario as (
     -- A participação define a família mesmo sem vínculo cadastral da pessoa.
     usuarios_familias as (
         select distinct
-            id_usuario,
-            id_familia
-        from {{ ref('int_prontuario_atendimentos') }}
-        where id_familia is not null
+            a.id_usuario,
+            safe_cast(id_fam as int64) as id_familia
+        from atendimentos_por_usuario as a
+        cross join unnest(a.ids_familias_referenciadas) as id_fam
+        where safe_cast(id_fam as int64) is not null
     ),
 
     membros_atuais_candidatos as (
@@ -268,27 +290,6 @@ projetos_por_usuario as (
     inner join {{ ref('dim_usuarios') }} as u on ps.id_usuario = u.id_usuario
     left join {{ ref('dim_unidades') }} as un on ps.id_unidade = un.id_unidade
     group by u.id_usuario, ps.id_unidade
-),
-
-atendimentos_por_usuario as (
-    select
-        p.id_usuario,
-        a.id_unidade,
-        array_agg(
-            (select as struct a.* replace (
-                coalesce(cast(profissional.id_familia_referencia as string), '') as id_familia,
-                [profissional] as profissionais,
-                profissional.classificacao_atendimento as classificacao_atendimento
-            ))
-            order by pos_evento, pos_profissional
-        ) as atendimentos,
-        array_agg(distinct nullif(trim(cast(profissional.id_familia_referencia as string)), '') ignore nulls) as ids_familias_referenciadas
-    from (
-        {{ agrupar_atendimentos() }}
-    ) as p
-    cross join unnest(p.atendimentos) as a with offset as pos_evento
-    cross join unnest(a.profissionais) as profissional with offset as pos_profissional
-    group by p.id_usuario, a.id_unidade
 ),
 
 formularios_por_evolucao as (

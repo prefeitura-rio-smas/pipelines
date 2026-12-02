@@ -119,7 +119,8 @@ final as (
         u.modulo,
         u.id_familia,
         u.data_cadastro_atendimento,
-        u.id_login_cadastro
+        u.id_login_cadastro,
+        trim(upper(s.nome_operador)) as cadastrante
 
     from uniao_atendimentos as u
     left join tipos_atendimento as ta on u.id_tipo_atendimento = ta.id_tipo_atendimento

@@ -20,3 +20,5 @@ models:
         description: "Data de cadastro do registro de atendimento no sistema (datcadast)."
       - name: id_login_cadastro
         description: "ID da conta que cadastrou o atendimento (seqlogincad)."
+      - name: cadastrante
+        description: "Nome normalizado (UPPER/TRIM) do operador que cadastrou o atendimento."

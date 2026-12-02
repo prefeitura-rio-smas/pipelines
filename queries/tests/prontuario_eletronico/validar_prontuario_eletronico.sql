@@ -1,5 +1,4 @@
 {{ config(tags=['planilha_unificada']) }}
--- depends_on: {{ ref('int_prontuario_atendimentos') }}
 -- depends_on: {{ ref('int_resumo') }}
 -- depends_on: {{ ref('prontuario_eletronico') }}
 
