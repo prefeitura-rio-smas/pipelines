@@ -89,8 +89,17 @@ with formularios as (
     select
         p.id_usuario,
         array_agg(f order by f.data_evolucao, f.id_evolucao_modulo) as historico
-    from ({{ agrupar_formularios(ref('int_formularios')) }}) as p, unnest(p.formularios) as f
-    where regexp_contains(f.titulo_formulario, r'(?i)CREAS.*(PETI|Adolescente em trabalho|MSE)')
+    from ({{ agrupar_formularios(ref('int_formularios')) }}) as p
+    inner join {{ ref('dim_usuarios') }} as u on p.id_usuario = u.id_usuario
+    cross join unnest(p.formularios) as f
+    where
+        f.titulo_formulario in (
+            'CREAS - MSE - Medidas Socioeducativas',
+            'CREAS - MSE - RETORNO',
+            'CREAS - Adolescente em trabalho não regulamentado e PETI - Programa de Erradicação do Trabalho Infantil',
+            'CREAS - Participação em SCFV - Público prioritário / MSE e Trab. Infantil',
+            'CREAS - PETI - DESLIGAMENTO - Programa de Erradicação do Trabalho Infantil'
+        )
     group by p.id_usuario
 ),
 
@@ -101,9 +110,10 @@ participacoes as (
             struct(
                 p.id_unidade, p.id_atividade, a.nome_atividade,
                 p.data_presenca, p.hora_presenca
-            ) order by p.data_presenca, p.hora_presenca, p.id_atividade
+            ) order by p.data_presenca, {{ normalizar_hora_atendimento('p.hora_presenca') }}, p.id_atividade
         ) as participacoes
     from {{ ref('fct_presencas_usuarios') }} as p
+    inner join {{ ref('dim_usuarios') }} as u on p.id_usuario = u.id_usuario
     inner join {{ ref('raw_atividades_grupo') }} as a on p.id_atividade = a.id_atividade
     where regexp_contains(a.nome_atividade, r'(?i)passo[ -]+a[ -]+passo')
     group by p.id_usuario
@@ -128,7 +138,7 @@ base_historico as (
 base_participacoes as (
     select
         concat(cast(p.id_usuario as string), ':', coalesce(cast(h.id_unidade as string), '')) as id_usuario_unidade,
-        array_agg(h order by h.data_presenca, h.hora_presenca, h.id_atividade) as participacoes
+        array_agg(h order by h.data_presenca, {{ normalizar_hora_atendimento('h.hora_presenca') }}, h.id_atividade) as participacoes
     from perfil_geral as p, unnest(p.participacoes) as h
     group by id_usuario_unidade
 ),

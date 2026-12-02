@@ -1,6 +1,6 @@
 version: 2
 models:
-  - name: int_perfil
+  - name: int_perfil_centro_pop
     description: Perfil Centro POP por cidadão, com respostas gerais e registros calculados dentro de cada unidade.
     columns:
       - name: id_usuario

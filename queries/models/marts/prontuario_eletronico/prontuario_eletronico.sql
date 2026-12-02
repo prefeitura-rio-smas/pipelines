@@ -244,6 +244,23 @@ procedimentos_centro_pop as (
     group by id_usuario, id_unidade
 ),
 
+medico_unico as (
+    select
+        id_usuario,
+        flag_uso_substancias_psicoativas,
+        flag_possui_comorbidade
+    from {{ ref('raw_usuarios_informacoes_medicas') }}
+    qualify row_number() over (
+        partition by id_usuario
+        order by
+            data_cadastro desc nulls last,
+            data_informacao_comorbidades desc nulls last,
+            id_unidade_cadastro desc nulls last,
+            flag_uso_substancias_psicoativas desc nulls last,
+            flag_possui_comorbidade desc nulls last
+    ) = 1
+),
+
 cp_registros as (
     select
         p.id_usuario,
@@ -253,11 +270,27 @@ cp_registros as (
             select as struct
                 u.id_unidade,
                 e.nome_unidade,
-                {{ campos_perfil_centro_pop('u.centro_pop') }}
+                {{ campos_perfil_centro_pop('cp_u') }}
         )] as registros
-    from {{ ref('int_perfil') }} as p
+    from {{ ref('int_perfil_centro_pop') }} as p
     cross join unnest(p.registros) as u
     left join {{ ref('int_filtro_email_unidades') }} as e on u.id_unidade = e.id_unidade
+    left join medico_unico as medico on cast(medico.id_usuario as string) = p.id_usuario
+    cross join unnest([(
+        select as struct
+            u.centro_pop.* replace (
+                case upper(trim(cast(medico.flag_uso_substancias_psicoativas as string)))
+                    when 'S' then 'Sim'
+                    when 'N' then 'Não'
+                    else ''
+                end as uso_substancias_psicoativas,
+                case upper(trim(cast(medico.flag_possui_comorbidade as string)))
+                    when 'S' then 'Sim'
+                    when 'N' then 'Não'
+                    else ''
+                end as possui_problema_saude
+            )
+    )]) as cp_u
 ),
 
 historico_centro_pop as (
@@ -332,6 +365,7 @@ escopo_centro_pop as (
             coalesce(s.hora_presenca, '') as hora_presenca
         ), null) ignore nulls order by s.data_presenca, s.hora_presenca, s.id_atividade, s.id_registro) as participacoes
     from {{ ref('int_registros') }} as s
+    where s.tipo_registro = 'participacao'
     group by s.id_usuario, s.id_unidade
 ),
 
@@ -393,21 +427,6 @@ detalhes_cadastro_unico as (
     qualify row_number() over (
         partition by id_paciente
         order by matricula_certidao_nascimento desc nulls last
-    ) = 1
-),
-
-medico_unico as (
-    select
-        id_usuario,
-        flag_uso_substancias_psicoativas,
-        flag_possui_comorbidade
-    from {{ ref('raw_usuarios_informacoes_medicas') }}
-    qualify row_number() over (
-        partition by id_usuario
-        order by
-            data_cadastro desc nulls last,
-            data_informacao_comorbidades desc nulls last,
-            id_unidade_cadastro desc nulls last
     ) = 1
 )
 

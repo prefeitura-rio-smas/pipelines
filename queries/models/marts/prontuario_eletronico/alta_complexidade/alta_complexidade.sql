@@ -5,11 +5,17 @@ with historico as (
         array_agg(struct(
             a.id_ciclo, a.id_unidade, u.nome_unidade,
             a.data_entrada, a.data_saida, a.motivo_saida,
-            date_diff(coalesce(a.data_saida, current_date('America/Sao_Paulo')), a.data_entrada, day)
-                as tempo_permanencia_dias
+            case
+                when
+                    a.data_entrada is not null
+                    and coalesce(a.data_saida, current_date('America/Sao_Paulo')) >= a.data_entrada
+                    then date_diff(coalesce(a.data_saida, current_date('America/Sao_Paulo')), a.data_entrada, day)
+            end as tempo_permanencia_dias
         ) order by a.data_entrada, a.id_ciclo) as historico
     from {{ ref('raw_usuarios_acolhimentos') }} as a
+    inner join {{ ref('dim_usuarios') }} as u_pac on a.id_usuario = u_pac.id_usuario
     left join {{ ref('dim_unidades') }} as u on a.id_unidade = u.id_unidade
+    where a.data_entrada <= current_date('America/Sao_Paulo')
     group by a.id_usuario
 ),
 

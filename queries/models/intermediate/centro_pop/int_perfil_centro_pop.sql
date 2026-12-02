@@ -18,7 +18,9 @@ unidades_usuario as (
         p.id_usuario,
         a.id_unidade
     from atendimentos as p, unnest(p.atendimentos) as a
-    where a.id_unidade is not null
+    where
+        a.id_unidade is not null
+        and a.tipo_servico = 'centro_pop'
 ),
 
 registros_escopo as (
@@ -40,6 +42,7 @@ atendimentos_escopo as (
         concat(cast(p.id_usuario as string), ':', coalesce(cast(a.id_unidade as string), '')) as id_usuario,
         array_agg(a) as atendimentos
     from atendimentos as p, unnest(p.atendimentos) as a
+    where a.tipo_servico = 'centro_pop'
     group by id_usuario
 ),
 
