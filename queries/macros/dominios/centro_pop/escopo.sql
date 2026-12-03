@@ -120,7 +120,7 @@ html as (
 {% for campo, tipo in tipos_campos_centro_pop().items() %}
 {% if campo == 'possui_problema_saude' or campo == 'realiza_acompanhamento_saude' %}
                 {% set respostas = 'v.situacoes' if campo == 'possui_problema_saude' else 'v.tratamentos' %}
-                case (select logical_or({{ interpretar_resposta_saude('resposta') }}) from unnest({{ respostas }}) resposta) when true then 'Sim' when false then 'Não' end
+                if(v.titulo_formulario = 'Situação de Saúde', case (select logical_or({{ interpretar_resposta_saude('resposta') }}) from unnest({{ respostas }}) resposta) when true then 'Sim' when false then 'Não' end, cast(null as {{ tipo }}))
             {% elif campo == 'observacoes' %}
                 {{ normalizar_texto_centro_pop('v.observacoes') }}
             {% elif campo in valores_html %}
