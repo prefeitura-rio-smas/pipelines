@@ -28,8 +28,8 @@
 --   campos: cras (STRING - unidade que registrou a evolução, via
 --   fct_evolucoes.id_unidade -> dim_unidades.nome_unidade; NULL se a evolução
 --   não tiver unidade), id_cras (STRING - código SIC do equipamento, ex.
---   41546) e id_cas (STRING - CAS formatada, ex. '01ª CAS'), ambos via
---   dim_unidades (temperada com o cadastro de equipamentos/ArcGIS), data (DATE - NULL se
+--   41546, via dim_unidades.codigo_sic enriquecido pelo ArcGIS) e id_cas
+--   (STRING - CAS formatada, ex. '01ª CAS', do prontuário via dim_unidades.cas), data (DATE - NULL se
 --   a data digitada for inválida, ex. 06/08/25026; a evolução é PRESERVADA no
 --   array com data NULL, não descartada), tipo (ARRAY),
 --   familia_localizada (BOOL), motivo_nao_localizada (ARRAY),
