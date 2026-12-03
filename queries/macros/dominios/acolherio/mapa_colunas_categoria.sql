@@ -10,7 +10,7 @@
 -- Coluna COND_ESTRANGEIRO do models relatorio_geral
 {% macro map_coluna_cond_estrangeiro (coluna) %}
   CASE
-    WHEN {{ coluna }} = '1' THEN 'Apatrida'
+    WHEN {{ coluna }} = '1' THEN 'Apátrida'
     WHEN {{ coluna }} = '2' THEN 'Asilado'
     WHEN {{ coluna }} = '3' THEN 'Imigrante com autorização de residência'
     WHEN {{ coluna }} = '4' THEN 'Imigrante com visto temporário'
@@ -141,17 +141,29 @@
 {% endmacro %}
 
 -- Coluna MOTIV_ACOLHIMENTO do models relatorio_geral
+-- Fonte: rj-smas-dev.governance.dominios_acolherio WHERE dominio='indmotivacol' (acolhmotiv.ini)
 {% macro map_coluna_tipo_motiv_acolhimento (coluna) %}
-  CASE
-    WHEN {{ coluna }} = '1' THEN 'Negligência'
-    WHEN {{ coluna }} = '2' THEN 'Abandono'
-    WHEN {{ coluna }} = '3' THEN 'Maus tratos'
-    WHEN {{ coluna }} = '4' THEN 'Conflito familiar'
-    WHEN {{ coluna }} = '5' THEN 'Uso abusivo de drogas'
-    WHEN {{ coluna }} = '6' THEN 'Perdido da família'
-    WHEN {{ coluna }} = '7' THEN 'Violência Sexual'
-    WHEN {{ coluna }} = '8' THEN 'Violência Psicológica'
-  END 
+  case trim(cast({{ coluna }} as string))
+    when '1' then 'Negligência'
+    when '2' then 'Abandono'
+    when '3' then 'Maus tratos'
+    when '4' then 'Conflito familiar'
+    when '5' then 'Uso abusivo de drogas'
+    when '6' then 'Perdido da família'
+    when '7' then 'Violência Sexual'
+    when '8' then 'Violência Psicológica'
+    when '9' then 'Conflitos territoriais por violência urbana'
+    when '10' then 'Falta de moradia'
+    when '11' then 'Falta de suporte familiar/comunitário'
+    when '12' then 'Falta/Ausência de renda'
+    when '13' then 'Medida protetiva'
+    when '14' then 'Moradia sem condições de habitabilidade'
+    when '15' then 'Pessoa com cuidador(a) idoso(a)'
+    when '16' then 'Pessoa restrita ao leito residencial ou hospitalar'
+    when '17' then 'Pessoa sem condições de alimentar-se e prover-se de autocuidados'
+    when '18' then 'Residente em ocupação/invasão'
+    when '19' then 'Situação de rua'
+  end
 {% endmacro %}
 
 -- Coluna TIPO_DEFICIENCIA do models tipo_deficiencia_unnest
@@ -262,31 +274,37 @@
 
 -- Coluna MOTIVO_DESLIGAMENTO do models acolhimentos
 {% macro map_coluna_motivo_desligamento (coluna) %}
-  CASE
-    WHEN {{ coluna }} = '2' THEN 'Deslig. por decisão da direção e/ou equipe téc. por conflito com prof. da unid. de acolhim.'
-    WHEN {{ coluna }} = '3' THEN 'Deslig. por decisão da direção e/ou equipe téc. por não aceitação das regras da instituição'
-    WHEN {{ coluna }} = '4' THEN 'Deslig. volunt. por conflito com outro acolhido'
-    WHEN {{ coluna }} = '5' THEN 'Deslig. volunt. por conflito com prof. da unid. de acolhim.'
-    WHEN {{ coluna }} = '7' THEN 'Deslig. volunt. por não aceitação das regras da instituição'
-    WHEN {{ coluna }} = '8' THEN 'Deslig. volunt. por abstinência de substâncias psicoativas'
-    WHEN {{ coluna }} = 'C' THEN 'Deslig. por decisão da direção e/ou equipe téc. por conflito com outro acolhido'
-    WHEN {{ coluna }} = 'D' THEN 'Deslig. volunt. sem motivo identificado'
-    WHEN {{ coluna }} = 'E' THEN 'Acolhido'
-    WHEN {{ coluna }} = 'F' THEN 'Deslig. por reinserção comunitária'
-    WHEN {{ coluna }} = 'G' THEN 'Deslig. por reinserção em família de origem ou família extensa'
-    WHEN {{ coluna }} = 'H' THEN 'Deslig. por afastamento de cri/adol por medida protetiva de acolhimento'
-    WHEN {{ coluna }} = 'I' THEN 'Solicitação de vaga'
-    WHEN {{ coluna }} = 'J' THEN 'Reinserção através do projeto de volta a terra natal'
-    WHEN {{ coluna }} = 'K' THEN 'Mudança para outro município'
-    WHEN {{ coluna }} = 'L' THEN 'Transferência para clínica de apoio a saúde'
-    WHEN {{ coluna }} = 'N' THEN 'Transferência para delegacia policial'
-    WHEN {{ coluna }} = 'O' THEN 'Óbito'
-    WHEN {{ coluna }} = 'T' THEN 'Deslig. por transferência para outra unid. de acolhim.'
-    WHEN {{ coluna }} = 'X' THEN 'Fechado pela Unificação'
-    WHEN {{ coluna }} = 'Y' THEN 'Demanda por serviço diurno'
-    WHEN {{ coluna }} = 'Z' THEN 'Demanda por serviço noturno'
-
-  END
+  case trim(cast({{ coluna }} as string))
+    when '2' then 'Deslig. por decisão da direção e/ou equipe téc. por conflito com prof. da unid. de acolhim.'
+    when '3' then 'Deslig. por decisão da direção e/ou equipe téc. por não aceitação das regras da instituição'
+    when '4' then 'Deslig. volunt. por conflito com outro acolhido'
+    when '5' then 'Deslig. volunt. por conflito com prof. da unid. de acolhim.'
+    when '7' then 'Deslig. volunt. por não aceitação das regras da instituição'
+    when '8' then 'Deslig. volunt. por abstinência de substâncias psicoativas'
+    when 'C' then 'Deslig. por decisão da direção e/ou equipe téc. por conflito com outro acolhido'
+    when 'D' then 'Deslig. volunt. sem motivo identificado'
+    when 'E' then 'Acolhido'
+    when 'F' then 'Deslig. por reinserção comunitária'
+    when 'G' then 'Deslig. por reinserção em família de origem ou família extensa'
+    when 'H' then 'Deslig. por afastamento de cri/adol por medida protetiva de acolhimento'
+    when 'I' then 'Solicitação de vaga'
+    when 'J' then 'Reinserção através do projeto de volta a terra natal'
+    when 'K' then 'Mudança para outro município'
+    when 'L' then 'Transferência para clínica de apoio a saúde'
+    when 'N' then 'Transferência para delegacia policial'
+    when 'O' then 'Óbito'
+    when 'Q' then 'Deslig. para cumprimento de mandato judicial'
+    when 'T' then 'Deslig. por transferência para outra unid. de acolhim.'
+    when 'W' then 'Desligamento por Alta Terapêutica'
+    when 'X' then 'Fechado pela Unificação'
+    when 'Y' then 'Demanda por serviço diurno'
+    when 'Z' then 'Demanda por serviço noturno'
+    else if(
+      nullif(trim(cast({{ coluna }} as string)), '') is not null,
+      concat('Motivo não mapeado (', trim(cast({{ coluna }} as string)), ')'),
+      null
+    )
+  end
 {% endmacro %}
 
 -- Coluna PERFIL_ACESSO do models contas_associadas
@@ -367,13 +385,13 @@
 {% endmacro %}
 
 
--- Macro para a coluna indgraudepend do model dashboard_acolherio/intermediate/int_dados_usuarios
+-- Macro para a coluna indgraudepend (graudepend.ini)
 {% macro map_grau_dependencia (coluna) %}
-  CASE
-    WHEN {{ coluna }} = '1' THEN '1-Idoso independente'
-    WHEN {{ coluna }} = '2' THEN '2-Idoso com dependencia em ate 3 atividades'
-    WHEN {{ coluna }} = '3' THEN '3-Idoso com dependencia em todas as atividades'
-  END 
+  case trim(cast({{ coluna }} as string))
+    when '1' then '1 - Pessoa Independente'
+    when '2' then '2 - Pessoa com dependência em até 3 atividades'
+    when '3' then '3 - Pessoa com dependência em todas as atividades'
+  end
 {% endmacro %}
 
 -- Coluna estcivil do models dashboard_acolherio/intermediate/int_dados_usuarios

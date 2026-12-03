@@ -442,6 +442,7 @@ select
     coalesce(permissoes.email_filtro, '') as email_filtro,
     struct(
         coalesce(cast(p.id_usuario as string), '') as id_usuario,
+        coalesce(cast(p.id_familia as string), '') as id_familia,
         coalesce(cast(p.nome as string), '') as nome,
         coalesce(cast(p.nome_social as string), '') as nome_social,
         coalesce(cast(p.filiacao_mae as string), '') as filiacao_mae,
@@ -512,7 +513,12 @@ select
             from unnest(p.deficiencia) as item1 with offset as posicao
             order by posicao
         ) as deficiencia,
-        coalesce(cast(p.grau_dependencia as string), '') as grau_dependencia,
+        coalesce({{ map_grau_dependencia('p.grau_dependencia') }}, '') as grau_dependencia,
+        case upper(trim(cast(medico.flag_uso_substancias_psicoativas as string)))
+            when 'S' then 'Sim'
+            when 'N' then 'Não'
+            else ''
+        end as flag_uso_substancias_psicoativas,
 
         {{ pu_flag_sim_nao("coalesce(cast(p.flag_situacao_rua as string), '')") }} as flag_situacao_rua,
         coalesce(cast(p.origem_demanda as string), '') as origem_demanda,

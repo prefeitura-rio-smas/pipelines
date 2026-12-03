@@ -6,6 +6,6 @@ models:
       - name: id_usuario
         data_tests: [unique, not_null]
       - name: registros
-        description: "Ciclos com autorização por unidade, ordenados por data_entrada e id_ciclo."
+        description: "Ciclos com autorização por unidade, ordenados por data_entrada e id_ciclo, com motivo_saida traduzido via map_coluna_motivo_desligamento e tempo_permanencia_dias calculado por date_diff(coalesce(data_saida, current_date), data_entrada, day)."
       - name: ultimo_ciclo
-        description: "Ciclo prioritário do histórico original: aberto primeiro, depois entrada e identificador decrescentes, com desempate pelo conteúdo original."
+        description: "Ciclo prioritário do histórico original: aberto primeiro, depois entrada e identificador decrescentes, com desempate pelo conteúdo original; motivo_saida já traduzido."

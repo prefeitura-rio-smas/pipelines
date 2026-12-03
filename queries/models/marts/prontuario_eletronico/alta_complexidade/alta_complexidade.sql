@@ -4,7 +4,8 @@ with historico as (
         a.id_usuario,
         array_agg(struct(
             a.id_ciclo, a.id_unidade, u.nome_unidade,
-            a.data_entrada, a.data_saida, a.motivo_saida,
+            a.data_entrada, a.data_saida,
+            {{ map_coluna_motivo_desligamento('a.motivo_saida') }} as motivo_saida,
             case
                 when
                     a.data_entrada is not null
