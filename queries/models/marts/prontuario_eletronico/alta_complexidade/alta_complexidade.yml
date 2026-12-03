@@ -5,6 +5,12 @@ models:
     columns:
       - name: id_usuario
         data_tests: [unique, not_null]
+      - name: id_familia
+        description: "Código da família cadastral ativa atual do usuário (dim_usuarios.id_familia); NULL sem vínculo familiar ativo."
+      - name: flag_uso_substancias_psicoativas
+        description: "Indicador cadastral de uso prejudicial de álcool ou drogas (gh_pac_info_med.inddrogas): Sim, Não ou NULL."
+      - name: drogas
+        description: "ARRAY<STRUCT<descricao STRING, categoria STRING>> com as substâncias marcadas nas checkboxes de Dependência Química (gh_drogaspacientes + gh_drogas); [] na ausência."
       - name: registros
         description: "Ciclos com autorização por unidade, ordenados por data_entrada e id_ciclo, com motivo_saida traduzido via map_coluna_motivo_desligamento e tempo_permanencia_dias calculado por date_diff(coalesce(data_saida, current_date), data_entrada, day)."
       - name: ultimo_ciclo

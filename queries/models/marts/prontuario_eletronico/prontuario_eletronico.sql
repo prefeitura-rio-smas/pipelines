@@ -397,6 +397,9 @@ acolhimentos_por_unidade as (
     select
         p.id_usuario,
         h.id_unidade,
+        any_value(p.id_familia) as id_familia,
+        any_value(p.flag_uso_substancias_psicoativas) as flag_uso_substancias_psicoativas,
+        any_value(p.drogas) as drogas,
         array_agg(h order by h.data_entrada, h.id_ciclo) as registros,
         array_agg(
             h order by
@@ -442,7 +445,6 @@ select
     coalesce(permissoes.email_filtro, '') as email_filtro,
     struct(
         coalesce(cast(p.id_usuario as string), '') as id_usuario,
-        coalesce(cast(p.id_familia as string), '') as id_familia,
         coalesce(cast(p.nome as string), '') as nome,
         coalesce(cast(p.nome_social as string), '') as nome_social,
         coalesce(cast(p.filiacao_mae as string), '') as filiacao_mae,
@@ -514,11 +516,6 @@ select
             order by posicao
         ) as deficiencia,
         coalesce({{ map_grau_dependencia('p.grau_dependencia') }}, '') as grau_dependencia,
-        case upper(trim(cast(medico.flag_uso_substancias_psicoativas as string)))
-            when 'S' then 'Sim'
-            when 'N' then 'Não'
-            else ''
-        end as flag_uso_substancias_psicoativas,
 
         {{ pu_flag_sim_nao("coalesce(cast(p.flag_situacao_rua as string), '')") }} as flag_situacao_rua,
         coalesce(cast(p.origem_demanda as string), '') as origem_demanda,
@@ -754,6 +751,9 @@ select
         perfil_alta.ultimo_ciclo.data_saida,
         perfil_alta.ultimo_ciclo.motivo_saida,
         perfil_alta.ultimo_ciclo.tempo_permanencia_dias,
+        perfil_alta.id_familia,
+        perfil_alta.flag_uso_substancias_psicoativas,
+        coalesce(perfil_alta.drogas, []) as drogas,
         coalesce(perfil_alta.registros, []) as registros
     ) as alta_complexidade
 from {{ ref('dim_usuarios') }} as p

@@ -36,6 +36,10 @@ sources:
         description: "Dados cadastrais principais do Cidadão/Paciente."
       - name: gh_pac_dados
         description: "Dados complementares do Paciente."
+      - name: gh_drogas
+        description: "Catálogo de substâncias psicoativas (checkboxes de Dependência Química)."
+      - name: gh_drogaspacientes
+        description: "Vínculo entre cidadãos e substâncias psicoativas marcadas no Perfil Individual."
       - name: gh_familias_membros
         description: "Composição familiar e vínculos."
       - name: gh_familias_motiv_saida

@@ -1,0 +1,17 @@
+version: 2
+
+models:
+  - name: raw_usuarios_drogas
+    description: "Substâncias psicoativas marcadas nas checkboxes de Dependência Química do Perfil Individual (gh_drogaspacientes + gh_drogas)."
+    columns:
+      - name: id_usuario
+        description: "Identificador do cidadão (seqpac)."
+        data_tests: [not_null]
+      - name: id_droga
+        description: "Identificador da substância no catálogo gh_drogas (seqdroga)."
+        data_tests: [not_null]
+      - name: descricao_droga
+        description: "Nome da substância psicoativa (descdroga)."
+        data_tests: [not_null]
+      - name: categoria_droga
+        description: "Agrupamento/categoria da substância no catálogo (dscdrogadet); vazio quando não informado."
