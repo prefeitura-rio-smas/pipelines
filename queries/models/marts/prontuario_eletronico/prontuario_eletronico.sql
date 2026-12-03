@@ -400,7 +400,6 @@ acolhimentos_por_unidade as (
         any_value(p.id_familia) as id_familia,
         any_value(p.flag_uso_substancias_psicoativas) as flag_uso_substancias_psicoativas,
         any_value(p.drogas) as drogas,
-        array_agg(h order by h.data_entrada, h.id_ciclo) as registros,
         array_agg(
             h order by
                 if(h.data_saida is null, 0, 1), h.data_entrada desc nulls last,
@@ -753,8 +752,7 @@ select
         perfil_alta.ultimo_ciclo.tempo_permanencia_dias,
         perfil_alta.id_familia,
         perfil_alta.flag_uso_substancias_psicoativas,
-        coalesce(perfil_alta.drogas, []) as drogas,
-        coalesce(perfil_alta.registros, []) as registros
+        coalesce(perfil_alta.drogas, []) as drogas
     ) as alta_complexidade
 from {{ ref('dim_usuarios') }} as p
 left join unidades_por_usuario as vinculo on cast(p.id_usuario as string) = vinculo.id_usuario

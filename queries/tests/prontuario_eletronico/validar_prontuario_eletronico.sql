@@ -8,9 +8,9 @@
 ] %}
 
 with
--- 1. Isolamento de unidades nas listas aninhadas da mart
+-- 1. Isolamento de unidades nas listas aninhadas e no ciclo selecionado
 inconsistencias_unidades as (
-    {% for lista in ['projetos_sociais', 'atendimentos.registros', 'evolucoes.registros', 'centro_pop.registros', 'centro_pop.historico_mensal', 'creas.registros', 'alta_complexidade.registros'] %}
+    {% for lista in ['projetos_sociais', 'atendimentos.registros', 'evolucoes.registros', 'centro_pop.registros', 'centro_pop.historico_mensal', 'creas.registros'] %}
         select
             'unidade_inconsistente_{{ lista }}' as tipo_validacao,
             cast(p.usuario.id_usuario as string) as identificador,
@@ -20,8 +20,19 @@ inconsistencias_unidades as (
             ) as motivo
         from {{ ref('prontuario_eletronico') }} as p, unnest(p.{{ lista }}) as r
         where p.id_unidade != coalesce(cast(r.id_unidade as string), '')
-        {% if not loop.last %}union all{% endif %}
+        union all
     {% endfor %}
+    select
+        'unidade_inconsistente_alta_complexidade' as tipo_validacao,
+        p.id_usuario_unidade as identificador,
+        concat(
+            'id_unidade_linha=', p.id_unidade,
+            ' vs id_unidade_ciclo=', coalesce(cast(p.alta_complexidade.id_unidade as string), '')
+        ) as motivo
+    from {{ ref('prontuario_eletronico') }} as p
+    where
+        p.alta_complexidade.id_ciclo is not null
+        and p.id_unidade != coalesce(cast(p.alta_complexidade.id_unidade as string), '')
 ),
 
 -- 2. Coerência de contadores e arrays no histórico mensal Centro POP
@@ -241,9 +252,9 @@ inconsistencias_traducoes_alta as (
     union all
     select
         'motivo_saida_registro_sem_traducao' as tipo_validacao,
-        concat(p.id_usuario_unidade, ':', cast(r.id_ciclo as string)) as identificador,
+        concat(cast(p.id_usuario as string), ':', cast(r.id_ciclo as string)) as identificador,
         concat('motivo_saida=', r.motivo_saida) as motivo
-    from {{ ref('prontuario_eletronico') }} as p, unnest(p.alta_complexidade.registros) as r
+    from {{ ref('alta_complexidade') }} as p, unnest(p.registros) as r
     where length(trim(coalesce(r.motivo_saida, ''))) = 1
 )
 

@@ -110,7 +110,9 @@ models:
       - name: creas
         description: Último formulário integral de cada assunto e última participação Passo a Passo.
       - name: alta_complexidade
-        description: Ciclo sem saída prioritário; na ausência, o ciclo mais recente.
+        description: |
+          Ciclo da unidade da linha. Prioriza o ciclo sem saída e, na ausência, seleciona o mais recente.
+          O histórico completo fica em dim_alta_complexidade.registros.
       - name: usuario.idade_faixa
         description: Faixa da idade atual, com os limites e rótulos da programada; Não Informado sem nascimento válido.
       - name: nome_unidade
@@ -224,8 +226,6 @@ models:
         description: Perfis da unidade da linha.
       - name: creas.registros
         description: Perfis CREAS selecionados e autorizados dentro de cada unidade.
-      - name: alta_complexidade.registros
-        description: Ciclos da unidade da linha.
       - name: centro_pop.historico_mensal
         description: Histórico recalculado por competência e unidade desde o primeiro mês com movimento nas fontes. Cada entrada tem perfil até o fim do mês, eventos e contadores mensais. Consumir no Looker pela consulta autorizada por unidade.
       - name: atendimentos.registros.classificacao_atendimento
