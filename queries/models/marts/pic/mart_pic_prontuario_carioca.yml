@@ -56,11 +56,11 @@ models:
           - cras: string. Unidade que REGISTROU a busca ativa no prontuário
             (fct_evolucoes.id_unidade -> dim_unidades.nome_unidade). É a unidade da evolução,
             não o território de residência da família. NULL quando a evolução não tem unidade.
-          - id_cras: string. Código SIC do CRAS no cadastro de equipamentos
-            (raw_unidade.codigo_unidade, ex.: '41546'), usado na gerência de acessos.
-            NULL quando o nome da unidade não casa com o cadastro de equipamentos.
-          - id_cas: string. CAS formatada (ex.: '01ª CAS'), do cadastro de equipamentos
-            (raw_unidade.cas), com fallback para dim_unidades.cas. NULL quando não resolvida.
+          - id_cras: string. Código SIC do CRAS (dim_unidades.codigo_sic, ex.: '41546'),
+            usado na gerência de acessos. Vem do cadastro de equipamentos (ArcGIS)
+            temperando dim_unidades. NULL quando a unidade não casa com o cadastro.
+          - id_cas: string. CAS formatada (ex.: '01ª CAS') a partir de dim_unidades.cas
+            (para CRAS, alinhada ao cadastro de equipamentos). NULL quando não resolvida.
           - data: date. Data digitada no formulário (safe.parse_date '%d/%m/%Y'). NULL NAQUELA
             busca se a data for inválida (ex.: 06/08/25026) — a evolução é PRESERVADA no array
             com data NULL, não descartada, e as buscas anteriores NÃO são afetadas.
