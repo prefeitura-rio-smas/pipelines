@@ -1,0 +1,60 @@
+version: 2
+
+models:
+  - name: int_meta_ar_cpf_participante
+    description: "Composição iplan + CadÚnico por participante ativo."
+    columns:
+      - name: id_membro_familia
+        tests: [not_null, unique]
+      - name: data_ingresso
+        description: "Ingresso no Programa."
+      - name: data_particao_cadun
+        description: "Base do CadÚnico."
+      - name: data_base_cadunico
+        description: "Data da base do CadÚnico."
+      - name: data_referencia_participante
+        description: "Data de referência do iplan."
+      - name: status
+        description: "Status do app."
+      - name: situacao
+        description: "Situação do app."
+      - name: cpf_pic
+        description: "CPF do app/PIC."
+      - name: cpf_cadun
+        description: "CPF do CadÚnico."
+      - name: cas
+        description: "CAS."
+      - name: protocolo_status
+        description: "Status do protocolo de CPF."
+      - name: data_particao
+        description: "Partição de referência."
+        tests: [not_null]
+
+  - name: int_meta_ar_cpf_gap
+    description: "Gap: ativo, situação irregular, protocolo de CPF irregular e sem CPF."
+    columns:
+      - name: id_membro_familia
+        tests: [not_null, unique]
+      - name: data_ingresso
+        description: "Ingresso no Programa."
+      - name: data_particao
+        description: "Partição de referência."
+        tests: [not_null]
+      - name: status_gap
+        description: "Sempre 'em_gap'."
+      - name: cpf_pic
+        description: "CPF do app/PIC."
+      - name: cpf_cadun
+        description: "CPF do CadÚnico."
+      - name: cas
+        description: "CAS."
+
+  - name: int_meta_ar_cpf_delta
+    description: "Diff entre o mart e o layer para o publish attribute-level."
+    columns:
+      - name: objectid
+        tests: [not_null]
+      - name: id_membro_familia
+        tests: [not_null]
+      - name: has_delta
+        description: "True quando algum campo do P1 difere do layer."

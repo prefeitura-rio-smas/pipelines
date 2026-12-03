@@ -1,11 +1,27 @@
 {{ config(
-    materialized='table',
-    schema='pic_meta_ar_cpf_test',
-    tags=['meta_ar_cpf_test']
+    materialized='incremental',
+    unique_key='id_membro_familia',
+    partition_by={'field': 'data_particao', 'data_type': 'date'},
+    incremental_strategy='insert_overwrite',
+    tags=['meta_ar_cpf']
 ) }}
 
--- Smoke test isolado: copia a foto atual para o dataset de teste,
--- mantendo o mesmo schema do meta_acordo_resultados_cpf.
-select *
-from `rj-smas.pequenos_cariocas.meta_acordo_resultados_cpf`
-where data_particao = date '2026-11-13'
+with today as (
+    select * from {{ ref('int_meta_ar_cpf_gap') }}
+    where data_particao = date '{{ var("data_particao", "2026-11-13") }}'
+),
+min_entrada as (
+    select id_membro_familia, min(data_particao) as data_entrada
+    from {{ this }}
+    group by id_membro_familia
+),
+final as (
+    select
+        today.* except(status_gap, data_base_cadunico, data_referencia_participante, situacao, data_ingresso),
+        coalesce(me.data_entrada, today.data_particao) as data_entrada,
+        cast(null as date) as data_saida,
+        today.data_ingresso
+    from today
+    left join min_entrada me using (id_membro_familia)
+)
+select * from final

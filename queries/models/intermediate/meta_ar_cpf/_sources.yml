@@ -1,0 +1,25 @@
+version: 2
+
+sources:
+  - name: iplan
+    database: "{{ 'rj-smas-dev' if target.name == 'test' else 'rj-crm-registry' }}"
+    schema: "{{ 'pic_meta_ar_cpf_test' if target.name == 'test' else 'projeto_pequenos_cariocas' }}"
+    tables:
+      - name: participantes
+      - name: protocolo_estado_atual
+  - name: iplan_app
+    database: "{{ 'rj-smas-dev' if target.name == 'test' else 'rj-crm-registry' }}"
+    schema: "{{ 'pic_meta_ar_cpf_test' if target.name == 'test' else 'app_pequenos_cariocas' }}"
+    tables:
+      - name: endpoint_participante_listagem
+  - name: cadunico_staging
+    database: rj-smas
+    schema: protecao_social_cadunico_staging
+    tables:
+      - name: cod_utl_cas_bairro
+  - name: pequenos_cariocas
+    database: rj-smas
+    schema: pequenos_cariocas
+    tables:
+      - name: crosswalk_meta_acordo_resultados_cpf
+      - name: meta_ar_cpf_cas_override
