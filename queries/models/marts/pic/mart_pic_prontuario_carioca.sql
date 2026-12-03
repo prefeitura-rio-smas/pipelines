@@ -29,7 +29,8 @@
 --   fct_evolucoes.id_unidade -> dim_unidades.nome_unidade; NULL se a evolução
 --   não tiver unidade), id_cras (STRING - código SIC do equipamento, ex.
 --   41546, via dim_unidades.codigo_sic enriquecido pelo ArcGIS) e id_cas
---   (STRING - CAS formatada, ex. '01ª CAS', do prontuário via dim_unidades.cas), data (DATE - NULL se
+--   (STRING - código do CAS do prontuário, ex. '01'; o rótulo '01ª CAS' é
+--   montado na camada de apresentação, não aqui), data (DATE - NULL se
 --   a data digitada for inválida, ex. 06/08/25026; a evolução é PRESERVADA no
 --   array com data NULL, não descartada), tipo (ARRAY),
 --   familia_localizada (BOOL), motivo_nao_localizada (ARRAY),
@@ -236,7 +237,8 @@ documentacao_civil_encaminhamentos as (
 -- vira NULL NAQUELA evolução via safe.parse_date - a evolução NÃO é descartada.
 -- cras = unidade que REGISTROU a evolução (fct_evolucoes.id_unidade ->
 -- dim_unidades.nome_unidade), não o território de residência da família.
--- id_cras/id_cas vêm de dim_unidades (temperada com o cadastro de equipamentos).
+-- id_cras vem de dim_unidades.codigo_sic (enriquecido pelo ArcGIS);
+-- id_cas é o código do CAS do prontuário (ex. '01'), sem rótulo.
 buscas_ativas_evolucoes as (
     select
         b.id_familia,
@@ -244,7 +246,7 @@ buscas_ativas_evolucoes as (
         b.data_evolucao,
         du.nome_unidade as cras,
         du.codigo_sic as id_cras,
-        du.cas || 'ª CAS' as id_cas,
+        du.cas as id_cas,
         safe.parse_date('%d/%m/%Y', b.data_raw) as `data`,
         array(
             select trim(x)
