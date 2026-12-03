@@ -141,7 +141,6 @@
 {% endmacro %}
 
 -- Coluna MOTIV_ACOLHIMENTO do models relatorio_geral
--- Fonte: rj-smas-dev.governance.dominios_acolherio WHERE dominio='indmotivacol' (acolhmotiv.ini)
 {% macro map_coluna_tipo_motiv_acolhimento (coluna) %}
   case trim(cast({{ coluna }} as string))
     when '1' then 'Negligência'
