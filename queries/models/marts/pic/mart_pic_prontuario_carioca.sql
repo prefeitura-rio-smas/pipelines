@@ -27,12 +27,14 @@
 --   cronológica (data_evolucao, id_evolucao). Cada struct = 1 busca, com
 --   campos: cras (STRING - unidade que registrou a evolução, via
 --   fct_evolucoes.id_unidade -> dim_unidades.nome_unidade; NULL se a evolução
---   não tiver unidade), data (DATE - NULL se a data digitada for inválida,
---   ex. 06/08/25026; a evolução é PRESERVADA no array com data NULL, não
---   descartada), tipo (ARRAY), familia_localizada (BOOL),
---   motivo_nao_localizada (ARRAY), protocolo_violado (ARRAY). NÃO existe mais
---   'última busca' - a lista expõe o histórico completo; possui_busca deriva de
---   ARRAY_LENGTH(busca_ativa) > 0.
+--   não tiver unidade), id_cras (STRING - código SIC do equipamento, ex.
+--   41546) e id_cas (STRING - CAS formatada, ex. '01ª CAS'), ambos via
+--   de/para com raw_unidade (cadastro de equipamentos), data (DATE - NULL se
+--   a data digitada for inválida, ex. 06/08/25026; a evolução é PRESERVADA no
+--   array com data NULL, não descartada), tipo (ARRAY),
+--   familia_localizada (BOOL), motivo_nao_localizada (ARRAY),
+--   protocolo_violado (ARRAY). NÃO existe mais 'última busca' - a lista expõe
+--   o histórico completo; possui_busca deriva de ARRAY_LENGTH(busca_ativa) > 0.
 -- Versão _dev para validação
 
 {{ config(
@@ -228,18 +230,37 @@ documentacao_civil_encaminhamentos as (
     ) }}
 ),
 
+-- De/para CRAS do prontuário -> cadastro de equipamentos (ArcGIS).
+-- id_cras = codigo_sic do equipamento (ex.: 41546); id_cas = CAS formatada.
+-- Os nomes divergem em abreviações (ex.: 'CRAS PROF. DARCY RIBEIRO' no
+-- prontuário vs 'CRAS PROFESSOR DARCY RIBEIRO' no equipamento), por isso a
+-- normalização + expansão de 'PROF.' na chave do join.
+unidades_equipamento as (
+    select
+        codigo_unidade,
+        cas,
+        trim(upper(regexp_replace(
+            normalize(coalesce(nome_popular, nome_oficial), nfd), r'\pM', ''
+        ))) as nome_norm
+    from {{ ref('raw_unidade') }}
+    where upper(tipo_equipamento) like '%CRAS%'
+),
+
 -- Buscas Ativas Pequenos Cariocas: UMA LINHA POR EVOLUÇÃO do formulário
 -- '1. Pequenos Cariocas - Busca Ativa' (codigo_abrangencia=20), pivotando os
 -- campos do formulário (parser HTML). Data digitada inválida (ex.: 06/08/25026)
 -- vira NULL NAQUELA evolução via safe.parse_date - a evolução NÃO é descartada.
 -- cras = unidade que REGISTROU a evolução (fct_evolucoes.id_unidade ->
 -- dim_unidades.nome_unidade), não o território de residência da família.
+-- id_cras/id_cas vêm do cadastro de equipamentos (gerência de acessos).
 buscas_ativas_evolucoes as (
     select
         b.id_familia,
         b.id_evolucao,
         b.data_evolucao,
         du.nome_unidade as cras,
+        eq.codigo_unidade as id_cras,
+        format('%02d', safe_cast(coalesce(eq.cas, du.cas) as int64)) || 'ª CAS' as id_cas,
         safe.parse_date('%d/%m/%Y', b.data_raw) as `data`,
         array(
             select trim(x)
@@ -278,6 +299,10 @@ buscas_ativas_evolucoes as (
         group by id_familia, id_evolucao, data_evolucao, id_unidade
     ) as b
     left join {{ ref('dim_unidades') }} as du on b.id_unidade = du.id_unidade
+    left join unidades_equipamento as eq
+        on eq.nome_norm = trim(upper(regexp_replace(
+            normalize(replace(du.nome_unidade, 'PROF.', 'PROFESSOR'), nfd), r'\pM', ''
+        )))
 ),
 
 -- Agrega TODAS as buscas por família em ARRAY<STRUCT>, em ordem cronológica
@@ -295,7 +320,9 @@ buscas_ativas_por_familia as (
                 familia_localizada,
                 motivo_nao_localizada,
                 protocolo_violado,
-                cras
+                cras,
+                id_cras,
+                id_cas
             )
             order by data_evolucao, id_evolucao
         ) as busca_ativa
