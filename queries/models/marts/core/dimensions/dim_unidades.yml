@@ -12,7 +12,9 @@ models:
       - name: nome_unidade
         description: "Nome da unidade."
       - name: cas
-        description: "Código do CAS (Centro de Atendimento Socioassistencial)."
+        description: "Código do CAS (Centro de Atendimento Socioassistencial), como vem do prontuário."
+      - name: codigo_sic
+        description: "Código SIC do equipamento no cadastro ArcGIS (raw_unidade.codigo_unidade), casado por nome normalizado (NFD sem acentos + 'PROF.'→'PROFESSOR'). Enriquecimento sobre a base do prontuário; não altera o CAS. NULL quando a unidade do prontuário não tem correspondência no cadastro."
       - name: esfera
         description: "Esfera da unidade (Estadual, Municipal, Conveniada)."
       - name: email_unidade

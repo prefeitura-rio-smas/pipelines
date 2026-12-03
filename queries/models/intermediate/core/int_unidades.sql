@@ -20,6 +20,21 @@ planilha_email as (
     group by 1
 ),
 
+-- Cadastro de equipamentos (ArcGIS): enriquece a unidade do prontuário com o
+-- código SIC (ex.: 41546), usado na gerência de acessos. A BASE e o CAS
+-- continuam sendo os do prontuário; o ArcGIS só adiciona o código.
+-- O nome difere em abreviações (ex.: 'CRAS PROF. DARCY RIBEIRO' no prontuário
+-- vs 'CRAS PROFESSOR DARCY RIBEIRO' no equipamento), daí a normalização e a
+-- expansão de 'PROF.' na chave.
+equipamentos_arcgis as (
+    select
+        codigo_unidade,
+        trim(upper(regexp_replace(
+            normalize(coalesce(nome_popular, nome_oficial), nfd), r'\pM', ''
+        ))) as nome_norm
+    from {{ ref('raw_unidade') }}
+),
+
 final as (
     -- ST06: mantém a ordem de colunas do contrato atual.
     select  -- noqa: ST06
@@ -82,11 +97,17 @@ final as (
         cap.abrangencia,
         cap.flag_eixo_adulto,
         cap.flag_eixo_familia,
-        cap.flag_eixo_idoso
+        cap.flag_eixo_idoso,
+        eq.codigo_unidade as codigo_sic
     from base as b
     left join tipo as t on b.id_tipo_unidade = t.id_tipo_unidade
     left join capacidade as cap on b.id_unidade = cap.id_unidade
     left join planilha_email as pe on lower(trim(b.nome_unidade)) = pe.nome_unidade
+    left join equipamentos_arcgis as eq
+        on eq.nome_norm = replace(
+            trim(upper(regexp_replace(normalize(b.nome_unidade, nfd), r'\pM', ''))),
+            'PROF.', 'PROFESSOR'
+        )
     where b.nome_unidade not like '%TESTE%'
 )
 
