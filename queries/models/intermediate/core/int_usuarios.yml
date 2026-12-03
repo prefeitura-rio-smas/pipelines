@@ -6,7 +6,8 @@ models:
       Entidade de usuários (pacientes/cidadãos) do Prontuário Carioca.
       Grão: 1 linha por usuário (id_usuario / seqpac).
       Absorve os raws de cadastro (raw_usuarios, raw_usuarios_detalhes,
-      raw_usuarios_saude_mental, raw_origens, raw_usuarios_drogas) e os 4 agregados ephemeral
+      raw_usuarios_saude_mental, raw_origens, raw_usuarios_drogas,
+      raw_usuarios_informacoes_medicas) e os 4 agregados ephemeral
       (int_usuarios_violacoes, int_deficiencias_agregadas,
       int_beneficios_agregados, int_usuarios_projetos_sociais).
       É a fonte única de atributos do usuário para a dim_usuarios (mart),
@@ -125,6 +126,8 @@ models:
         description: "Array estruturado de benefícios recebidos pelo usuário (código + descrição)."
       - name: drogas
         description: "ARRAY<STRUCT<descricao STRING, categoria STRING>> das substâncias declaradas, sem duplicatas e ordenado por descrição e categoria. Categoria ausente aparece como Não informado; [] sem itens com descrição."
+      - name: flag_uso_substancias_psicoativas
+        description: "Indicador cadastral de uso prejudicial de álcool ou drogas (raw_usuarios_informacoes_medicas / gh_pac_info_med.inddrogas), deduplicado por usuário: Sim para S, Não para N, NULL quando ausente ou fora do domínio."
       - name: projetos_sociais
         description: "Array estruturado de projetos sociais do usuário (via famílias ativas). Coluna legada não documentada anteriormente no YAML da dim; preservada no schema de saída."
       - name: id_unidade_referencia
