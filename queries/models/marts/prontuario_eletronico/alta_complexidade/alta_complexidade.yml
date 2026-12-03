@@ -10,7 +10,7 @@ models:
       - name: flag_uso_substancias_psicoativas
         description: "Indicador cadastral de uso prejudicial de álcool ou drogas (gh_pac_info_med.inddrogas): Sim, Não ou NULL."
       - name: drogas
-        description: "ARRAY<STRUCT<descricao STRING, categoria STRING>> com as substâncias marcadas nas checkboxes de Dependência Química (gh_drogaspacientes + gh_drogas); [] na ausência."
+        description: "ARRAY<STRUCT<descricao STRING, categoria STRING>> de substâncias declaradas em dim_usuarios.drogas. Categoria ausente aparece como Não informado; [] sem itens com descrição."
       - name: registros
         description: "Ciclos com autorização por unidade, ordenados por data_entrada e id_ciclo, com motivo_saida traduzido via map_coluna_motivo_desligamento e tempo_permanencia_dias calculado por date_diff(coalesce(data_saida, current_date), data_entrada, day)."
       - name: ultimo_ciclo

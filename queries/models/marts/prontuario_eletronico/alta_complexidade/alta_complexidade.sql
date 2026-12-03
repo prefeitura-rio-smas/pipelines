@@ -50,26 +50,6 @@ medico as (
             flag_uso_substancias_psicoativas desc nulls last,
             flag_possui_comorbidade desc nulls last
     ) = 1
-),
-
-drogas as (
-    select
-        id_usuario,
-        array_agg(
-            struct(
-                descricao_droga as descricao,
-                categoria_droga as categoria
-            )
-            order by descricao_droga, categoria_droga
-        ) as drogas
-    from (
-        select distinct
-            id_usuario,
-            descricao_droga,
-            categoria_droga
-        from {{ ref('raw_usuarios_drogas') }}
-    )
-    group by id_usuario
 )
 
 select
@@ -77,7 +57,7 @@ select
     u_pac.id_familia,
     medico.flag_uso_substancias_psicoativas,
     p.historico,
-    coalesce(drogas.drogas, []) as drogas,
+    u_pac.drogas,
     coalesce(r.registros, []) as registros,
     array(
         select as struct ciclo.*
@@ -90,5 +70,4 @@ select
 from historico as p
 inner join {{ ref('dim_usuarios') }} as u_pac on p.id_usuario = u_pac.id_usuario
 left join medico on p.id_usuario = medico.id_usuario
-left join drogas on p.id_usuario = drogas.id_usuario
 left join registros as r on p.id_usuario = r.id_usuario

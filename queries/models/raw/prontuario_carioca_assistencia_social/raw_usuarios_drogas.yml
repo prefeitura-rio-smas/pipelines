@@ -11,7 +11,6 @@ models:
         description: "Identificador da substância no catálogo gh_drogas (seqdroga)."
         data_tests: [not_null]
       - name: descricao_droga
-        description: "Nome da substância psicoativa (descdroga)."
-        data_tests: [not_null]
+        description: "Descrição original do catálogo (descdroga); pode ser nula ou vazia."
       - name: categoria_droga
-        description: "Agrupamento/categoria da substância no catálogo (dscdrogadet); vazio quando não informado."
+        description: "Categoria original do catálogo (dscdrogadet); pode ser nula ou vazia."

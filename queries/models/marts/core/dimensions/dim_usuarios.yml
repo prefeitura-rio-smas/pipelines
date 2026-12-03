@@ -109,6 +109,8 @@ models:
         description: "Array estruturado de deficiências do usuário (código + descrição)."
       - name: beneficio
         description: "Array estruturado de benefícios recebidos pelo usuário (código + descrição)."
+      - name: drogas
+        description: "ARRAY<STRUCT<descricao STRING, categoria STRING>> das substâncias declaradas, conforme int_usuarios. Categoria ausente aparece como Não informado; [] sem itens com descrição."
       - name: id_unidade_referencia
         description: "Unidade de referência do usuário (raw_usuarios.sequsref)."
       - name: id_login_cadastro

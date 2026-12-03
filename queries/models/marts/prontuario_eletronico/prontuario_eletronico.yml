@@ -180,11 +180,11 @@ models:
       - name: alta_complexidade.id_familia
         data_type: INT64
         description: Código da família cadastral ativa atual do usuário acolhido (dim_usuarios.id_familia); NULL sem vínculo familiar ativo. Não altera o contrato do array familias (restrito às famílias referenciadas nos atendimentos da unidade).
-      - name: alta_complexidade.flag_uso_substancias_psicoativas
+      - name: alta_complexidade.flag_droga
         data_type: STRING
         description: Indicador cadastral de uso prejudicial de álcool ou drogas (gh_pac_info_med.inddrogas) para usuários acolhidos; Sim para S, Não para N, NULL na ausência.
       - name: alta_complexidade.drogas
-        description: ARRAY<STRUCT<descricao STRING, categoria STRING>> com as substâncias marcadas nas checkboxes de Dependência Química (gh_drogaspacientes + gh_drogas); [] na ausência.
+        description: ARRAY<STRUCT<descricao STRING, categoria STRING>> com as substâncias declaradas em dim_usuarios.drogas. Categoria ausente aparece como Não informado; [] sem itens com descrição.
       - name: familias
         description: |
           ARRAY<STRUCT> das famílias referenciadas nos atendimentos da pessoa na
