@@ -2,6 +2,8 @@
 with historico as (
     select
         a.id_usuario,
+        any_value(u_pac.id_familia) as id_familia,
+        any_value(u_pac.drogas) as drogas,
         array_agg(struct(
             a.id_ciclo, a.id_unidade, u.nome_unidade,
             a.data_entrada, a.data_saida,
@@ -54,10 +56,10 @@ medico as (
 
 select
     p.id_usuario,
-    u_pac.id_familia,
+    p.id_familia,
     medico.flag_uso_substancias_psicoativas,
     p.historico,
-    u_pac.drogas,
+    p.drogas,
     coalesce(r.registros, []) as registros,
     array(
         select as struct ciclo.*
@@ -68,6 +70,5 @@ select
         limit 1
     )[safe_offset(0)] as ultimo_ciclo
 from historico as p
-inner join {{ ref('dim_usuarios') }} as u_pac on p.id_usuario = u_pac.id_usuario
 left join medico on p.id_usuario = medico.id_usuario
 left join registros as r on p.id_usuario = r.id_usuario

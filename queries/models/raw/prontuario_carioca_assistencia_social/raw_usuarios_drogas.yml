@@ -3,6 +3,10 @@ version: 2
 models:
   - name: raw_usuarios_drogas
     description: "Substâncias psicoativas marcadas nas checkboxes de Dependência Química do Perfil Individual (gh_drogaspacientes + gh_drogas)."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [id_usuario, id_droga]
     columns:
       - name: id_usuario
         description: "Identificador do cidadão (seqpac)."

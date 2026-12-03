@@ -256,6 +256,15 @@ inconsistencias_traducoes_alta as (
         concat('motivo_saida=', r.motivo_saida) as motivo
     from {{ ref('alta_complexidade') }} as p, unnest(p.registros) as r
     where length(trim(coalesce(r.motivo_saida, ''))) = 1
+    union all
+    select
+        'flag_droga_fora_do_dominio' as tipo_validacao,
+        p.id_usuario_unidade as identificador,
+        concat('flag_droga=', p.alta_complexidade.flag_droga) as motivo
+    from {{ ref('prontuario_eletronico') }} as p
+    where
+        p.alta_complexidade.flag_droga is not null
+        and p.alta_complexidade.flag_droga not in ('Sim', 'Não')
 )
 
 select
