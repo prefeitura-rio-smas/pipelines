@@ -29,8 +29,8 @@
 --   fct_evolucoes.id_unidade -> dim_unidades.nome_unidade; NULL se a evolução
 --   não tiver unidade), id_cras (STRING - código SIC do equipamento, ex.
 --   41546, via dim_unidades.codigo_sic enriquecido pelo ArcGIS) e id_cas
---   (STRING - código do CAS do prontuário, ex. '01'; o rótulo '01ª CAS' é
---   montado na camada de apresentação, não aqui), data (DATE - NULL se
+--   (STRING - código do CAS do prontuário, ex. '01') e nome_cas (STRING -
+--   rótulo '01ª CAS', mesmo padrão do app PIC), data (DATE - NULL se
 --   a data digitada for inválida, ex. 06/08/25026; a evolução é PRESERVADA no
 --   array com data NULL, não descartada), tipo (ARRAY),
 --   familia_localizada (BOOL), motivo_nao_localizada (ARRAY),
@@ -238,7 +238,8 @@ documentacao_civil_encaminhamentos as (
 -- cras = unidade que REGISTROU a evolução (fct_evolucoes.id_unidade ->
 -- dim_unidades.nome_unidade), não o território de residência da família.
 -- id_cras vem de dim_unidades.codigo_sic (enriquecido pelo ArcGIS);
--- id_cas é o código do CAS do prontuário (ex. '01'), sem rótulo.
+-- id_cas é o código do CAS do prontuário (ex. '01'); nome_cas traz o
+-- rótulo '01ª CAS' (padrão de apresentação já usado no app PIC).
 buscas_ativas_evolucoes as (
     select
         b.id_familia,
@@ -247,6 +248,7 @@ buscas_ativas_evolucoes as (
         du.nome_unidade as cras,
         du.codigo_sic as id_cras,
         du.cas as id_cas,
+        du.cas || 'ª CAS' as nome_cas,
         safe.parse_date('%d/%m/%Y', b.data_raw) as `data`,
         array(
             select trim(x)
@@ -304,7 +306,8 @@ buscas_ativas_por_familia as (
                 protocolo_violado,
                 cras,
                 id_cras,
-                id_cas
+                id_cas,
+                nome_cas
             )
             order by data_evolucao, id_evolucao
         ) as busca_ativa
