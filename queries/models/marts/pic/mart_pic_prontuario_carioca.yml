@@ -59,9 +59,9 @@ models:
           - id_cras: string. Código SIC do CRAS (dim_unidades.codigo_sic, ex.: '41546'),
             usado na gerência de acessos. Vem do cadastro de equipamentos (ArcGIS) como
             enriquecimento sobre a base do prontuário. NULL quando a unidade não casa.
-          - id_cas: string. Código do CAS do prontuário (ex.: '01'). NULL quando não resolvido.
-          - nome_cas: string. Rótulo do CAS (ex.: '01ª CAS'), no mesmo padrão do app PIC
-            (int_pic_smas_cas). Serve para joins com tabelas que usam o rótulo.
+          - id_cas: string. CAS formatado do prontuário (ex.: '01ª CAS'), no mesmo
+            padrão do app PIC (int_pic_smas_cas), pronto para o join da gerência de
+            acessos. NULL quando não resolvido.
           - data: date. Data digitada no formulário (safe.parse_date '%d/%m/%Y'). NULL NAQUELA
             busca se a data for inválida (ex.: 06/08/25026) — a evolução é PRESERVADA no array
             com data NULL, não descartada, e as buscas anteriores NÃO são afetadas.
