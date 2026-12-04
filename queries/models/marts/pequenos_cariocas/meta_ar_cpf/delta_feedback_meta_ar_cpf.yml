@@ -3,7 +3,7 @@ version: 2
 sources:
   - name: arcgis_raw
     description: "Meta AR CPF — ArcGIS (SIURB)."
-    database: "{{ target.project }}"
+    database: rj-smas
     schema: arcgis_raw
     tables:
       - name: meta_ar_cpf_raw
@@ -12,6 +12,16 @@ sources:
 models:
   - name: delta_feedback_meta_ar_cpf
     description: >
-      Deltas para atualizar o ArcGIS do Meta AR CPF.
-      Compara o estado calculado (crosswalk pic) com o estado atual no ArcGIS (meta_ar_cpf_raw).
+      Deltas P1 para atualizar o ArcGIS do Meta AR CPF.
+      Consome o int_meta_ar_cpf_delta e expõe apenas objectid + campos de update.
     tags: [meta_ar_cpf]
+  - name: int_meta_ar_cpf_adds
+    description: "Pessoas monitoradas no mart sem objectid na crosswalk (candidatas a add no ArcGIS)."
+    columns:
+      - name: id_membro_familia
+        tests: [not_null, unique]
+  - name: int_meta_ar_cpf_status_sync
+    description: "Inativos na crosswalk que saíram da última partição do produto completo."
+    columns:
+      - name: id_membro_familia
+        tests: [not_null, unique]
