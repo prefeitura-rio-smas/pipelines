@@ -42,14 +42,3 @@ rj_smas_dev:
       dataset: "ci_{{ var('schema_id', 'gerenciamento__dbt') }}"
       threads: 10
       location: US
-
-    # Teste isolado do Meta AR CPF: sem tocar em prod/ArcGIS.
-    test:
-      type: bigquery
-      method: service-account
-      project: rj-smas-dev
-      dataset: pic_meta_ar_cpf_test
-      keyfile: "{{ env_var('GOOGLE_APPLICATION_CREDENTIALS') }}"
-      threads: 4
-      location: US
-      timeout_seconds: 300
