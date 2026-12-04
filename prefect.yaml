@@ -221,7 +221,7 @@ deployments:
   # primeira_infancia_carioca
   # ---------------------------------------------------------------------------
   - name: primeira_infancia_carioca-staging
-    entrypoint: pipelines/arcgis/primeira_infancia_carioca/flows.py:primeira_infancia_carioca_flow
+    entrypoint: pipelines/arcgis/pequenos_cariocas/flows.py:primeira_infancia_carioca_flow
     work_pool:
       name: docker-pool
       job_variables:
@@ -237,7 +237,7 @@ deployments:
     tags: ["staging", "primeira_infancia_carioca"]
 
   - name: primeira_infancia_carioca-prod
-    entrypoint: pipelines/arcgis/primeira_infancia_carioca/flows.py:primeira_infancia_carioca_flow
+    entrypoint: pipelines/arcgis/pequenos_cariocas/flows.py:primeira_infancia_carioca_flow
     schedule:
       cron: "0 * * * *"
       timezone: "America/Sao_Paulo"    
@@ -264,7 +264,7 @@ deployments:
   # Status Cartão PIC — Snapshot diário (versiona a partição corrente)
   # ---------------------------------------------------------------------------
   - name: snapshot-status-cartao-pic-staging
-    entrypoint: pipelines/arcgis/primeira_infancia_carioca/flows.py:flow_snapshot_status_cartao_pic
+    entrypoint: pipelines/arcgis/pequenos_cariocas/flows.py:flow_snapshot_status_cartao_pic
     work_pool:
       name: docker-pool
       job_variables:
@@ -280,7 +280,7 @@ deployments:
     tags: ["staging", "primeira_infancia_carioca"]
 
   - name: snapshot-status-cartao-pic-prod
-    entrypoint: pipelines/arcgis/primeira_infancia_carioca/flows.py:flow_snapshot_status_cartao_pic
+    entrypoint: pipelines/arcgis/pequenos_cariocas/flows.py:flow_snapshot_status_cartao_pic
     schedule:
       cron: "0 7 * * *"
       timezone: "America/Sao_Paulo"
@@ -307,7 +307,7 @@ deployments:
   # meta_ar_cpf — Operador Sync (extract only)
   # ---------------------------------------------------------------------------
   - name: meta-ar-cpf-operador-sync-staging
-    entrypoint: pipelines/arcgis/primeira_infancia_carioca/meta_ar_cpf/flows.py:meta_ar_cpf_operador_sync
+    entrypoint: pipelines/arcgis/pequenos_cariocas/meta_ar_cpf/flows.py:meta_ar_cpf_operador_sync
     work_pool:
       name: docker-pool
       job_variables:
@@ -323,7 +323,7 @@ deployments:
     tags: ["staging", "meta-ar-cpf"]
 
   - name: meta-ar-cpf-operador-sync-prod
-    entrypoint: pipelines/arcgis/primeira_infancia_carioca/meta_ar_cpf/flows.py:meta_ar_cpf_operador_sync
+    entrypoint: pipelines/arcgis/pequenos_cariocas/meta_ar_cpf/flows.py:meta_ar_cpf_operador_sync
     schedule:
       cron: "0 * * * *"
       timezone: "America/Sao_Paulo"
@@ -350,7 +350,7 @@ deployments:
   # meta_ar_cpf — Cadúnico Sync (ciclo completo)
   # ---------------------------------------------------------------------------
   - name: meta-ar-cpf-cadunico-sync-staging
-    entrypoint: pipelines/arcgis/primeira_infancia_carioca/meta_ar_cpf/flows.py:meta_ar_cpf_cadunico_sync
+    entrypoint: pipelines/arcgis/pequenos_cariocas/meta_ar_cpf/flows.py:meta_ar_cpf_cadunico_sync
     work_pool:
       name: docker-pool
       job_variables:
@@ -366,7 +366,7 @@ deployments:
     tags: ["staging", "meta-ar-cpf"]
 
   - name: meta-ar-cpf-cadunico-sync-prod
-    entrypoint: pipelines/arcgis/primeira_infancia_carioca/meta_ar_cpf/flows.py:meta_ar_cpf_cadunico_sync
+    entrypoint: pipelines/arcgis/pequenos_cariocas/meta_ar_cpf/flows.py:meta_ar_cpf_cadunico_sync
     work_pool:
       name: docker-pool
       job_variables:

@@ -1,7 +1,7 @@
 from prefect import flow
 from prefect_dbt.cli.commands import trigger_dbt_cli_command
 from pipelines.arcgis.tasks import load_arcgis_to_bigquery
-from pipelines.arcgis.primeira_infancia_carioca.tasks import apply_arcgis_feedback
+from pipelines.arcgis.pequenos_cariocas.tasks import apply_arcgis_feedback
 import os
 
 # --- Subflows (Etapas Isoladas) ---

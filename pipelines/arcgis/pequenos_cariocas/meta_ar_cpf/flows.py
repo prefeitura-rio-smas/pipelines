@@ -1,8 +1,8 @@
 from prefect import flow
 from prefect_dbt.cli.commands import trigger_dbt_cli_command
 from pipelines.arcgis.tasks import load_arcgis_to_bigquery
-from pipelines.arcgis.primeira_infancia_carioca.tasks import apply_arcgis_feedback
-from pipelines.arcgis.primeira_infancia_carioca.meta_ar_cpf.tasks import (
+from pipelines.arcgis.pequenos_cariocas.tasks import apply_arcgis_feedback
+from pipelines.arcgis.pequenos_cariocas.meta_ar_cpf.tasks import (
     apply_arcgis_adds,
     apply_arcgis_status_sync,
     DATASET,
