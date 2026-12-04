@@ -47,11 +47,12 @@ drogas_por_usuario as (
         id_usuario,
         array_agg(struct(descricao, categoria) order by descricao, categoria) as drogas
     from (
-        select distinct
+        select
             id_usuario,
             trim(descricao_droga) as descricao,
             coalesce(nullif(trim(categoria_droga), ''), 'Não informado') as categoria
         from {{ ref('raw_usuarios_drogas') }}
+        group by id_usuario, descricao, categoria
     ) as itens
     where descricao != ''
     group by id_usuario
