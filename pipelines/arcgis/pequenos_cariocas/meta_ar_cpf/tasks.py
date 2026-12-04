@@ -6,7 +6,7 @@ from prefect import task
 import requests
 
 from pipelines.arcgis.constants import settings
-from pipelines.arcgis.primeira_infancia_carioca.tasks import (
+from pipelines.arcgis.pequenos_cariocas.tasks import (
     _DATE_CLASSIC_COLUMNS,
     _to_arcgis_value,
 )

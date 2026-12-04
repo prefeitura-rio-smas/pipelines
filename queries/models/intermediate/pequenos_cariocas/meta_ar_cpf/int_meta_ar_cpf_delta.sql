@@ -1,7 +1,7 @@
 {{ config(materialized='view', tags=['meta_ar_cpf']) }}
 
 with m as (
-    select * from {{ ref('mart_meta_ar_cpf') }}
+    select * from {{ ref('int_meta_ar_cpf_estado') }}
     where data_particao = date '{{ var("data_particao", "2026-11-13") }}'
 ),
 cw as (
