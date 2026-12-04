@@ -37,15 +37,15 @@ models:
 
     intermediate:
       +materialized: ephemeral
-      meta_ar_cpf:
-        +materialized: ephemeral
-        +tags: ["meta_ar_cpf"]
+      pequenos_cariocas:
+        cartao_pic:
+          +materialized: table
+          +schema: "{{ 'core' if target.name == 'prod' else 'gerenciamento__dbt' }}"
+        meta_ar_cpf:
+          +materialized: ephemeral
+          +tags: ["meta_ar_cpf"]
 
       core:
-        +materialized: table
-        +schema: "{{ 'core' if target.name == 'prod' else 'gerenciamento__dbt' }}"
-
-      cartao_pic:
         +materialized: table
         +schema: "{{ 'core' if target.name == 'prod' else 'gerenciamento__dbt' }}"
 
@@ -66,16 +66,15 @@ models:
         prontuario_eletronico:
           +schema: "{{ 'prontuario_eletronico' if target.name == 'prod' else 'relatorio' }}"
 
-      cartao_pic:
-        +schema: "{{ 'cartao_pic' if target.name == 'prod' else 'relatorio' }}"
-
-        operacao:
-          +schema: pic
-          +tags: ["controle_cas"]
-
-          meta_ar_cpf:
-            +schema: "{{ 'pic_meta_ar_cpf_test' if target.name == 'test' else ('pequenos_cariocas' if target.name == 'prod' else 'pic') }}"
-            +tags: ["meta_ar_cpf"]
+      pequenos_cariocas:
+        cartao_pic:
+          +schema: "{{ 'cartao_pic' if target.name == 'prod' else 'relatorio' }}"
+          operacao:
+            +schema: pic
+            +tags: ["controle_cas"]
+        meta_ar_cpf:
+          +schema: "{{ 'pic_meta_ar_cpf_test' if target.name == 'test' else ('pequenos_cariocas' if target.name == 'prod' else 'pic') }}"
+          +tags: ["meta_ar_cpf"]
 
       atividades:
         +tags: ["daily"]
