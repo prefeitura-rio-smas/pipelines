@@ -11,7 +11,6 @@ select
     situacao,
     cpf,
     grupo,
-    grupo_detalhado,
     subprefeitura,
     regiao_administrativa,
     bairro,

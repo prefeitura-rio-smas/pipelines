@@ -7,7 +7,7 @@ part as (
     select * from {{ ref('raw_iplan_participantes') }}
 ),
 rf as (
-    select id_familia, id_membro_familia, nome, cpf, data_particao
+    select id_familia, id_membro_familia, nome, data_particao
     from {{ ref('raw_identificacao_primeira_pessoa') }}
     where data_particao = (select max(data_particao) from {{ ref('raw_identificacao_primeira_pessoa') }})
       and parentesco_responsavel_familia = 'Pessoa Responsável pela Unidade Familiar - RF'
@@ -86,11 +86,11 @@ select
     p.protocolo_id,
     p.protocolo_descricao,
     p.protocolo_status,
-    p.protocolo_data_referencia_particicao as protocolo_data_referencia,
+    p.protocolo_data_referencia as protocolo_data_referencia,
     case when en.condicao_cadastro like '%Desatualizado%' then 'Desatualizado' else 'Atualizado' end as condicao_cadastro_cadun,
     en.data_atualizacao as data_atualizacao_cadun,
     rf.nome as nome_rf_cadun,
-    regexp_replace(rf.cpf, r'(\d{3})(\d{3})(\d{3})(\d{2})', r'\1.\2.\3-\4') as cpf_rf_cadun,
+    regexp_replace(doc_rf.cpf, r'(\d{3})(\d{3})(\d{3})(\d{2})', r'\1.\2.\3-\4') as cpf_rf_cadun,
     concat('55', tel.contato_ddd, case
         when length(tel.contato_telefone) = 8 and substr(tel.contato_telefone, 1, 1) in ('2','3','4','5') then tel.contato_telefone
         when length(tel.contato_telefone) = 8 and substr(tel.contato_telefone, 1, 1) not in ('6','7','8','9') then concat('9', tel.contato_telefone)
@@ -116,6 +116,7 @@ left join {{ ref('raw_iplan_protocolo') }} p
 left join part on app.id_membro_familia = part.id_membro_familia
 left join rf on app.id_familia = rf.id_familia
 left join doc on app.id_membro_familia = doc.id_membro_familia
+left join doc doc_rf on rf.id_membro_familia = doc_rf.id_membro_familia
 left join tel on app.id_familia = tel.id_familia
 left join en on app.id_familia = en.id_familia
 left join utl on en.id_unidade_territorial = utl.utl_codigo
