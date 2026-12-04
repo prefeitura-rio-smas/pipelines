@@ -6,7 +6,7 @@ from prefect import task
 import requests
 
 from pipelines.arcgis.constants import settings
-from pipelines.arcgis.primeira_infancia_carioca.tasks import (
+from pipelines.arcgis.pequenos_cariocas.tasks import (
     _DATE_CLASSIC_COLUMNS,
     _to_arcgis_value,
 )
@@ -15,7 +15,8 @@ from pipelines.arcgis.utils import _get_arcgis_token, bq_client, resolve_arcgis_
 # Resolve dataset e nomes de tabela por ambiente (MODE)
 IS_PROD = settings.GCP_PROJECT == "rj-smas"
 DATASET = "pequenos_cariocas" if IS_PROD else "pic"
-DEV_TABLE_NAME = "meta_acordo_resultados_cpf" if IS_PROD else "pequenos_cariocas_meta_ar_cpf_dev"
+ADDS_TABLE_NAME = "int_meta_ar_cpf_adds"
+STATUS_TABLE_NAME = "int_meta_ar_cpf_status_sync"
 CW_TABLE_NAME = "crosswalk_meta_acordo_resultados_cpf" if IS_PROD else "crosswalk_meta_ar_cpf"
 
 
@@ -51,21 +52,14 @@ def apply_arcgis_adds(item_id: str, layer_idx: int = 0):
     logger = prefect.get_run_logger()
     client = bq_client()
     project = settings.GCP_PROJECT
-    dev_table = f"{project}.{DATASET}.{DEV_TABLE_NAME}"
+    adds_table = f"{project}.{DATASET}.{ADDS_TABLE_NAME}"
     cw_table = f"{project}.{DATASET}.{CW_TABLE_NAME}"
 
     # 1. Garantir que crosswalk existe
     ensure_crosswalk_table()
 
-    # 2. Buscar pessoas novas (monitoradas na última partição, sem crosswalk)
-    query = f"""
-        SELECT dev.* FROM `{dev_table}` dev
-        WHERE dev.data_particao = (SELECT MAX(data_particao) FROM `{dev_table}`)
-          AND NOT EXISTS (
-            SELECT 1 FROM `{cw_table}` cw
-            WHERE cw.id_membro_familia = dev.id_membro_familia
-          )
-    """  # noqa: S608 (nomes de tabela vêm de constantes internas)
+    # 2. Candidatos a add já vêm resolvidos pelo dbt (mart × crosswalk)
+    query = f"SELECT * FROM `{adds_table}`"
     rows = client.query(query).to_dataframe()
 
     if rows.empty:
@@ -184,30 +178,10 @@ def apply_arcgis_status_sync(item_id: str, layer_idx: int = 0):
     logger = prefect.get_run_logger()
     client = bq_client()
     project = settings.GCP_PROJECT
-    dev_table = f"{project}.{DATASET}.{DEV_TABLE_NAME}"
-    cw_table = f"{project}.{DATASET}.{CW_TABLE_NAME}"
-    motivo_table = f"{project}.{DATASET}.motivo_inativo_meta_ar_cpf"
+    status_table = f"{project}.{DATASET}.{STATUS_TABLE_NAME}"
 
-    # 1. Buscar inativos (na crosswalk mas sem registro na última partição da _dev).
-    #    LEFT JOIN com o espelho (alimentado pelo incremental manual, pois a SA
-    #    não acessa rj-crm-registry) para levar status, status_inativo_motivo,
-    #    cpf de quem obteve o CPF e status do protocolo de CPF.
-    query = f"""
-        SELECT cw.id_membro_familia, cw.objectid_arcgis,
-               (SELECT MAX(dev2.data_particao) FROM `{dev_table}` dev2
-                WHERE dev2.id_membro_familia = cw.id_membro_familia) AS data_saida,
-               m.status AS status_programa,
-               m.status_inativo_motivo,
-               m.cpf AS cpf_programa,
-               m.protocolo_status AS protocolo_status_programa
-        FROM `{cw_table}` cw
-        LEFT JOIN `{motivo_table}` m ON cw.id_membro_familia = m.id_membro_familia
-        WHERE NOT EXISTS (
-            SELECT 1 FROM `{dev_table}` dev
-            WHERE dev.id_membro_familia = cw.id_membro_familia
-              AND dev.data_particao = (SELECT MAX(data_particao) FROM `{dev_table}`)
-        )
-    """  # noqa: S608 (nomes de tabela vêm de constantes internas)
+    # 1. Inativos já vêm resolvidos pelo dbt (crosswalk + produto completo + espelho).
+    query = f"SELECT * FROM `{status_table}`"
     rows = client.query(query).to_dataframe()
 
     if rows.empty:

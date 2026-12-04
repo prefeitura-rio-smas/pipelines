@@ -1,0 +1,38 @@
+version: 2
+
+models:
+  - name: raw_meta_ar_cpf
+    description: "Layer pic_meta_ar_cpf normalizado: datas clássicas convertidas e campos do operador preservados."
+    columns:
+      - name: objectid
+        tests: [not_null, unique]
+      - name: id_membro_familia
+        tests: [not_null]
+      - name: data_entrada
+        description: "Primeira aparição no gap."
+      - name: data_saida
+        description: "Saída do gap."
+      - name: data_ingresso
+        description: "Ingresso no Programa."
+      - name: data_particao_cadun
+        description: "Base do CadÚnico."
+      - name: data_atualizacao_cadun
+        description: "Atualização do CadÚnico."
+      - name: protocolo_data_referencia
+        description: "Referência do protocolo de CPF."
+      - name: nascimento_data
+        description: "Nascimento."
+      - name: status
+        description: "Status do programa."
+      - name: status_monitoramento_cpf
+        description: "Status de monitoramento no layer."
+      - name: cpf_pic
+        description: "CPF do app/PIC."
+      - name: cpf_cadun
+        description: "CPF do CadÚnico."
+      - name: cas
+        description: "CAS."
+      - name: protocolo_status
+        description: "Status do protocolo de CPF."
+      - name: timestamp_captura
+        description: "Captura do extract horário."

@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: raw_iplan_participantes
+    description: "Participantes do PIC/iplan com o record pic (status, data_ingresso, grupo)."
+    columns:
+      - name: id_membro_familia
+        tests: [not_null, unique]
+      - name: pic
+        description: "Record pic do participantes."
+  - name: raw_iplan_endpoint
+    description: "Endpoint do app Pequenos Cariocas: status, situação, CPF, grupo e protocolo."
+    columns:
+      - name: id_membro_familia
+        tests: [not_null, unique]
+      - name: status
+        description: "Status do app."
+      - name: situacao
+        description: "Situação do app."
+      - name: cpf
+        description: "CPF do app."
+  - name: raw_iplan_protocolo
+    description: "Protocolo de estado atual do PIC/iplan."
+    columns:
+      - name: id_membro_familia
+        tests: [not_null]
+      - name: protocolo_id
+        tests: [not_null]
+      - name: protocolo_status
+        description: "Status do protocolo."

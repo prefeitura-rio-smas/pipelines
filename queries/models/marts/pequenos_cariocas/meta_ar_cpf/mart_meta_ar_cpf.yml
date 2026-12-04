@@ -1,0 +1,41 @@
+version: 2
+
+models:
+  - name: mart_meta_ar_cpf
+    description: >
+      Produto P1 Meta AR CPF: gap ativo da composição iplan + CadÚnico,
+      com o mesmo schema do meta_acordo_resultados_cpf. O smoke anterior
+      foi substituído por esta composição.
+    columns:
+      - name: id_membro_familia
+        description: "Chave da pessoa no CadÚnico/PIC."
+        tests: [not_null, unique]
+      - name: data_particao
+        description: "Partição da rodada."
+        tests: [not_null]
+      - name: data_entrada
+        description: "Primeira aparição no gap."
+      - name: data_saida
+        description: "Saída do gap; nula no snapshot ativo."
+      - name: data_ingresso
+        description: "Ingresso no Programa."
+      - name: data_particao_cadun
+        description: "Base do CadÚnico."
+      - name: data_atualizacao_cadun
+        description: "Atualização do CadÚnico."
+      - name: protocolo_data_referencia
+        description: "Referência do protocolo de CPF."
+      - name: nascimento_data
+        description: "Nascimento."
+      - name: status
+        description: "Status do programa."
+      - name: status_inativo_motivo
+        description: "Motivo do status inativo."
+      - name: cpf_pic
+        description: "CPF do app/PIC."
+      - name: cpf_cadun
+        description: "CPF do CadÚnico."
+      - name: cas
+        description: "CAS."
+      - name: protocolo_status
+        description: "Status do protocolo de CPF."
