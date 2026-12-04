@@ -23,3 +23,14 @@ sources:
     tables:
       - name: crosswalk_meta_acordo_resultados_cpf
       - name: meta_ar_cpf_cas_override
+  - name: meta_ar_cpf_full
+    database: "{{ 'rj-smas' if target.name == 'prod' else 'rj-smas-dev' }}"
+    schema: "{{ 'pequenos_cariocas' if target.name == 'prod' else 'pic' }}"
+    tables:
+      - name: meta_acordo_resultados_cpf
+      - name: pequenos_cariocas_meta_ar_cpf_dev
+  - name: meta_ar_cpf_aux
+    database: rj-smas
+    schema: pequenos_cariocas
+    tables:
+      - name: motivo_inativo_meta_ar_cpf
