@@ -169,7 +169,30 @@
 {{ origem }}.passo_a_passo_ultima_unidade,
 {{ origem }}.passo_a_passo_ultima_atividade,
 {{ origem }}.passo_a_passo_ultima_data,
-{{ origem }}.passo_a_passo_ultima_hora
+{{ origem }}.passo_a_passo_ultima_hora,
+{{ origem }}.paefi_id_unidade,
+{{ origem }}.paefi_nome_unidade,
+{{ origem }}.paefi_data_inclusao,
+{{ origem }}.paefi_data_desligamento,
+{{ origem }}.paefi_retorno_id_unidade,
+{{ origem }}.paefi_retorno_nome_unidade,
+{{ origem }}.paefi_retorno_data_ocorrencia,
+{{ origem }}.paefi_retorno_data_registro,
+{{ origem }}.paefi_retorno_data_do_desligamento,
+{{ origem }}.paefi_retorno_motivos_do_desligamento,
+{{ origem }}.paefi_retorno_outros,
+{{ origem }}.paefi_retorno_observacoes,
+{{ origem }}.penas_alternativas_id_unidade,
+{{ origem }}.penas_alternativas_nome_unidade,
+{{ origem }}.penas_alternativas_data_ocorrencia,
+{{ origem }}.penas_alternativas_data_registro,
+{{ origem }}.penas_alternativas_data_em_que_o_usuario_se_apresentou,
+{{ origem }}.penas_alternativas_data_de_inicio_da_prestacao_de_servicos,
+{{ origem }}.penas_alternativas_tempo_de_cumprimento_da_pena_alternativa,
+{{ origem }}.penas_alternativas_local_onde_esta_cumprindo_a_pena,
+{{ origem }}.penas_alternativas_data_do_desligamento,
+{{ origem }}.penas_alternativas_motivo_do_desligamento,
+{{ origem }}.penas_alternativas_observacoes
 {% endmacro %}
 
 {% macro campos_historico_centro_pop(origem) %}
