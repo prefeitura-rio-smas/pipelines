@@ -14,6 +14,7 @@ from pipelines.arcgis.utils import _get_arcgis_token, bq_client, resolve_arcgis_
 from pipelines.arcgis.pequenos_cariocas.meta_ar_cpf.constants import (
     CREATE_TABLE,
     DATASET,
+    DRY_RUN,
     IS_PROD,
 )
 
@@ -105,6 +106,11 @@ def apply_arcgis_adds(item_id: str, layer_idx: int = 0):
         adds.append({"attributes": attrs})
 
     # 5. Enviar em lotes
+    logger.info(f"Preparados {len(adds)} adds para o ArcGIS.")
+    if DRY_RUN:
+        logger.info(f"[DRY_RUN] {len(adds)} adds prontos; nenhum applyEdits executado.")
+        return 0
+
     batch_size = 100
     total_added = 0
     inserted = []

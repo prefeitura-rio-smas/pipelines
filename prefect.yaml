@@ -359,6 +359,7 @@ deployments:
         env:
           PREFECT_API_URL: http://prefect-api:4200/api
           MODE: staging
+          DRY_RUN: "true"
           GCP_CREDENTIALS: "{{ $GCP_CREDENTIALS }}"
           SIURB_URL: "{{ $SIURB_URL }}"
           SIURB_USER: "{{ $SIURB_USER }}"
@@ -377,6 +378,7 @@ deployments:
         image: "{{ $PREFECT_DEPLOYMENT_IMAGE }}"
         env:
           MODE: prod
+          DRY_RUN: "false"
           PREFECT_EVENTS_ENABLED: "false"
           PREFECT_SERVER_EVENTS_ENABLED: "false"
           PREFECT_EVENTS_MESSAGING_ENABLED: "false"
@@ -402,6 +404,7 @@ deployments:
         env:
           PREFECT_API_URL: http://prefect-api:4200/api
           MODE: staging
+          DRY_RUN: "true"
           GCP_CREDENTIALS: "{{ $GCP_CREDENTIALS }}"
           SIURB_URL: "{{ $SIURB_URL }}"
           SIURB_USER: "{{ $SIURB_USER }}"
@@ -417,6 +420,7 @@ deployments:
         image: "{{ $PREFECT_DEPLOYMENT_IMAGE }}"
         env:
           MODE: prod
+          DRY_RUN: "false"
           PREFECT_EVENTS_ENABLED: "false"
           PREFECT_SERVER_EVENTS_ENABLED: "false"
           PREFECT_SERVER_SERVICES_EVENT_PERSISTER_ENABLED: "false"

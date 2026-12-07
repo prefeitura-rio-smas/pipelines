@@ -1,3 +1,5 @@
+import os
+
 import prefect
 from prefect import task
 import requests
@@ -85,6 +87,11 @@ def apply_arcgis_feedback(
             else:
                 attributes[col] = _to_arcgis_value(col, clean_value)
         updates.append({"attributes": attributes})
+
+    logger.info(f"Preparados {len(updates)} updates para o ArcGIS.")
+    if os.getenv("DRY_RUN", "false").strip().lower() in ("1", "true", "yes"):
+        logger.info(f"[DRY_RUN] {len(updates)} updates prontos; nenhum applyEdits executado.")
+        return 0
 
     batch_size = 100
     total_updated = 0
