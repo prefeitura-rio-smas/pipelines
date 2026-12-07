@@ -9,8 +9,8 @@ sources:
       - name: meta_ar_cpf_cas_override
 
 models:
-  - name: int_meta_ar_cpf_delta
-    description: "Diff entre o estado e o layer para o publish attribute-level."
+  - name: int_meta_ar_cpf__delta
+    description: "Diff entre o estado (ativo/inativo) e o layer do ArcGIS, campo a campo. Base do payload de updates."
     columns:
       - name: objectid
         tests: [not_null]

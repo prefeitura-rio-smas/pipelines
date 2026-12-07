@@ -1,24 +1,16 @@
 version: 2
 
-sources:
-  - name: arcgis_raw
-    description: "Meta AR CPF — ArcGIS (SIURB)."
-    database: rj-smas
-    schema: arcgis_raw
-    tables:
-      - name: meta_ar_cpf_raw
-        description: "Crosswalk Meta AR CPF (ArcGIS) — used by the meta_ar_cpf feedback flow."
-
 models:
   - name: meta_ar_cpf__updates
     description: >
-      CRUD update: diff de dados P1 e status/inativação contra o layer.
-      `tipo`/`fonte` são apenas para log; não vão no payload do ArcGIS.
-    tags: [meta_ar_cpf]
+      CRUD update: objectid + campos P1 que divergem do layer (dados e status).
+      `tipo` é só para log; não vai no payload do ArcGIS.
+    config:
+      tags: [meta_ar_cpf]
     columns:
       - name: objectid
         tests: [not_null, unique]
       - name: tipo
         description: "dados | status"
-      - name: fonte
-        description: "produto | status"
+      - name: status_monitoramento_cpf
+        description: "ativo/inativo."

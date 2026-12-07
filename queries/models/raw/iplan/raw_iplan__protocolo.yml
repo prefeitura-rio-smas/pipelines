@@ -1,7 +1,7 @@
 version: 2
 
 models:
-  - name: raw_iplan_protocolo
+  - name: raw_iplan__protocolo
     description: "Protocolo de estado atual do PIC/iplan."
     columns:
       - name: id_membro_familia

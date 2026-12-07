@@ -9,7 +9,7 @@ sources:
       - name: protocolo_estado_atual
 
 models:
-  - name: raw_iplan_participantes
+  - name: raw_iplan__participantes
     description: "Participantes do PIC/iplan com o record pic (status, data_ingresso, grupo)."
     columns:
       - name: id_membro_familia

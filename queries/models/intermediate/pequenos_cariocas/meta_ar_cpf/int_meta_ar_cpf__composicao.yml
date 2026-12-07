@@ -1,28 +1,21 @@
 version: 2
 
-sources:
-  - name: cadunico_staging
-    database: rj-smas
-    schema: protecao_social_cadunico_staging
-    tables:
-      - name: cod_utl_cas_bairro
-
 models:
-  - name: int_meta_ar_cpf_participante
-    description: "Composição iplan + CadÚnico por participante ativo."
+  - name: int_meta_ar_cpf__composicao
+    description: "Composição iplan × membros do corte × CadÚnico. Uma linha por membro, sem filtro de status."
     columns:
       - name: id_membro_familia
         tests: [not_null, unique]
       - name: data_ingresso
         description: "Ingresso no Programa."
       - name: data_particao_cadun
-        description: "Base do CadÚnico."
+        description: "Base do CadÚnico usada nos atributos."
       - name: data_base_cadunico
         description: "Data da base do CadÚnico."
       - name: data_referencia_participante
         description: "Data de referência do iplan."
       - name: status
-        description: "Status do app."
+        description: "Status do programa no PIC."
       - name: situacao
         description: "Situação do app."
       - name: cpf_pic

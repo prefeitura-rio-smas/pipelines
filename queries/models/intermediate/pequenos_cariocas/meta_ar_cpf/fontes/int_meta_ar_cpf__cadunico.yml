@@ -1,0 +1,24 @@
+version: 2
+
+sources:
+  - name: cadunico_staging
+    database: rj-smas
+    schema: protecao_social_cadunico_staging
+    tables:
+      - name: cod_utl_cas_bairro
+
+models:
+  - name: int_meta_ar_cpf__cadunico
+    description: "Atributos do CadÚnico (última foto) para os membros do corte: CPF, RF, contato, endereço, UTL/CAS e override de CAS."
+    columns:
+      - name: id_membro_familia
+        tests: [not_null, unique]
+      - name: cpf_cadun
+        description: "CPF do CadÚnico."
+      - name: cas
+        description: "CAS (override operacional ou UTL)."
+      - name: data_particao_cadun
+        description: "Base do CadÚnico."
+      - name: data_particao
+        description: "Partição de referência."
+        tests: [not_null]

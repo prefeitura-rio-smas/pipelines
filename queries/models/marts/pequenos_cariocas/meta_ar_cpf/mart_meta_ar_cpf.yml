@@ -3,9 +3,9 @@ version: 2
 models:
   - name: mart_meta_ar_cpf
     description: >
-      Produto P1 Meta AR CPF: gap ativo da composição iplan + CadÚnico,
-      com o mesmo schema do meta_acordo_resultados_cpf. O smoke anterior
-      foi substituído por esta composição.
+      Estado do produto Meta AR CPF: participantes do recorte (ativos e inativos)
+      com o mesmo schema do layer. O `int_meta_ar_cpf__sem_cpf` é o recorte do
+      indicador (P1).
     columns:
       - name: id_membro_familia
         description: "Chave da pessoa no CadÚnico/PIC."
@@ -13,10 +13,12 @@ models:
       - name: data_particao
         description: "Partição da rodada."
         tests: [not_null]
+      - name: status_monitoramento_cpf
+        description: "ativo/inativo no monitoramento."
       - name: data_entrada
-        description: "Primeira aparição no gap."
+        description: "Primeira aparição no estado."
       - name: data_saida
-        description: "Saída do gap; nula no snapshot ativo."
+        description: "Primeira partição inativa; nula se ativo."
       - name: data_ingresso
         description: "Ingresso no Programa."
       - name: data_particao_cadun

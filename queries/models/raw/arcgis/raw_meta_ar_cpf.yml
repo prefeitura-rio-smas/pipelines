@@ -1,5 +1,14 @@
 version: 2
 
+sources:
+  - name: arcgis_raw
+    description: "Feature Services do ArcGIS (SIURB) carregados pelos flows de extração."
+    database: "{{ target.project }}"
+    schema: arcgis_raw
+    tables:
+      - name: meta_ar_cpf_raw
+        description: "Crosswalk Meta AR CPF (ArcGIS) — usada pelo raw_meta_ar_cpf."
+
 models:
   - name: raw_meta_ar_cpf
     description: "Layer pic_meta_ar_cpf normalizado: datas clássicas convertidas e campos do operador preservados."

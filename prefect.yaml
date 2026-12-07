@@ -347,6 +347,49 @@ deployments:
     tags: ["prod", "meta-ar-cpf"]
 
   # ---------------------------------------------------------------------------
+  # meta_ar_cpf — IPlan Sync (dbt + write-back)
+  # ---------------------------------------------------------------------------
+  - name: meta-ar-cpf-iplan-sync-staging
+    entrypoint: pipelines/arcgis/pequenos_cariocas/meta_ar_cpf/flows.py:meta_ar_cpf_iplan_sync
+    work_pool:
+      name: docker-pool
+      job_variables:
+        networks: ["prefect_prefect-stack"]
+        image: "{{ $PREFECT_DEPLOYMENT_IMAGE }}"
+        env:
+          PREFECT_API_URL: http://prefect-api:4200/api
+          MODE: staging
+          GCP_CREDENTIALS: "{{ $GCP_CREDENTIALS }}"
+          SIURB_URL: "{{ $SIURB_URL }}"
+          SIURB_USER: "{{ $SIURB_USER }}"
+          SIURB_PWD: "{{ $SIURB_PWD }}"
+    tags: ["staging", "meta-ar-cpf"]
+
+  - name: meta-ar-cpf-iplan-sync-prod
+    entrypoint: pipelines/arcgis/pequenos_cariocas/meta_ar_cpf/flows.py:meta_ar_cpf_iplan_sync
+    schedule:
+      cron: "0 6 * * *"
+      timezone: "America/Sao_Paulo"
+    work_pool:
+      name: docker-pool
+      job_variables:
+        networks: ["prefect_prefect-stack"]
+        image: "{{ $PREFECT_DEPLOYMENT_IMAGE }}"
+        env:
+          MODE: prod
+          PREFECT_EVENTS_ENABLED: "false"
+          PREFECT_SERVER_EVENTS_ENABLED: "false"
+          PREFECT_EVENTS_MESSAGING_ENABLED: "false"
+          PREFECT_SERVER_SERVICES_EVENT_PERSISTER_ENABLED: "false"
+          PREFECT_SERVER_SERVICES_EVENT_LOGGER_ENABLED: "false"
+          PREFECT_SERVER_EVENTS_STREAM_OUT_ENABLED: "false"
+          GCP_CREDENTIALS: "{{ $GCP_CREDENTIALS }}"
+          SIURB_URL: "{{ $SIURB_URL }}"
+          SIURB_USER: "{{ $SIURB_USER }}"
+          SIURB_PWD: "{{ $SIURB_PWD }}"
+    tags: ["prod", "meta-ar-cpf"]
+
+  # ---------------------------------------------------------------------------
   # meta_ar_cpf — Cadúnico Sync (ciclo completo)
   # ---------------------------------------------------------------------------
   - name: meta-ar-cpf-cadunico-sync-staging

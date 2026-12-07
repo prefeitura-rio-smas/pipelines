@@ -65,6 +65,19 @@ def meta_ar_cpf_operador_sync():
     return flow_extract_meta_ar_cpf()
 
 
+@flow(name="Meta AR CPF | IPlan Sync")
+def meta_ar_cpf_iplan_sync():
+    """
+    Atualiza o estado a partir do iplan/PIC e sincroniza com o ArcGIS.
+    Diário em prod.
+    Etapas:
+      1. Transform: dbt models (composição, estado, delta, create/updates)
+      2. Write-back: create + updates no ArcGIS
+    """
+    flow_transform_meta_ar_cpf()
+    flow_feedback_meta_ar_cpf()
+
+
 @flow(name="Meta AR CPF | Cadúnico Sync")
 def meta_ar_cpf_cadunico_sync():
     """

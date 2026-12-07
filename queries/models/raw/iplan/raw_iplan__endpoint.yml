@@ -8,7 +8,7 @@ sources:
       - name: endpoint_participante_listagem
 
 models:
-  - name: raw_iplan_endpoint
+  - name: raw_iplan__endpoint
     description: "Endpoint do app Pequenos Cariocas: status, situação, CPF, grupo e protocolo."
     columns:
       - name: id_membro_familia

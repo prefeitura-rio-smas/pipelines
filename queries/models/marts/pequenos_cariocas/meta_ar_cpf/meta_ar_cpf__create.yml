@@ -2,8 +2,11 @@ version: 2
 
 models:
   - name: meta_ar_cpf__create
-    description: "CRUD create: pessoas monitoradas no mart sem objectid na crosswalk."
-    tags: [meta_ar_cpf]
+    description: "CRUD create: membros do P1 (monitoramento ativo) sem objectid na crosswalk, prontos para create no ArcGIS."
+    config:
+      tags: [meta_ar_cpf]
     columns:
       - name: id_membro_familia
         tests: [not_null, unique]
+      - name: status_monitoramento_cpf
+        description: "Sempre 'ativo' no create."
