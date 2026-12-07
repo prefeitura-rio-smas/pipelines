@@ -21,10 +21,17 @@
     {% if campos_internos %}
         {% set ordem_interna = ['to_json_string(struct(a.' ~ campos_internos | join(', a.') ~ ')) asc'] %}
     {% endif %}
+    {% set prioridade_tipo = [] %}
+    {% if 'tipo_atendimento' in campos_comuns %}
+        {% set prioridade_tipo = [
+            "case a.tipo_atendimento when 'Atendimento Recepção' then 1 when 'Outros Atendimentos' then 2 else 3 end asc"
+        ] %}
+    {% endif %}
     {% set ordem = [
         'a.data_cadastro_atendimento asc nulls first',
         'a.seq_atendimento asc',
-        'a.modulo asc',
+        'a.modulo asc'
+    ] + prioridade_tipo + [
         desempate_comum
     ] %}
     select
