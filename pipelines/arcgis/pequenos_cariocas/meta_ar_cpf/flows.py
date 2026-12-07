@@ -2,15 +2,14 @@ from prefect import flow
 from prefect_dbt.cli.commands import trigger_dbt_cli_command
 from pipelines.arcgis.tasks import load_arcgis_to_bigquery
 from pipelines.arcgis.pequenos_cariocas.tasks import apply_arcgis_feedback
-from pipelines.arcgis.pequenos_cariocas.meta_ar_cpf.tasks import (
-    apply_arcgis_adds,
+from pipelines.arcgis.pequenos_cariocas.meta_ar_cpf.tasks import apply_arcgis_adds
+from pipelines.arcgis.pequenos_cariocas.meta_ar_cpf.constants import (
     DATASET,
+    ITEM_ID,
+    LAYER_IDX,
+    UPDATES_TABLE,
 )
 import os
-
-ITEM_ID = "66155d9b7ccf47d89af31a2bc8ddc5eb"
-
-UPDATES_TABLE = "meta_ar_cpf__updates"
 
 # --- Subflows ---
 
@@ -21,7 +20,7 @@ def flow_extract_meta_ar_cpf():
     return load_arcgis_to_bigquery(
         job_name="meta_ar_cpf",
         item_id=ITEM_ID,
-        layer_idx=0,
+        layer_idx=LAYER_IDX,
     )
 
 
@@ -42,12 +41,12 @@ def flow_transform_meta_ar_cpf():
 @flow(name="Meta AR CPF | Write-back")
 def flow_feedback_meta_ar_cpf():
     """Envia atualizações de volta para o ArcGIS."""
-    creates = apply_arcgis_adds(item_id=ITEM_ID, layer_idx=0)
+    creates = apply_arcgis_adds(item_id=ITEM_ID, layer_idx=LAYER_IDX)
 
     updates = apply_arcgis_feedback(
         item_id=ITEM_ID,
         delta_table=UPDATES_TABLE,
-        layer_idx=0,
+        layer_idx=LAYER_IDX,
         dataset=DATASET,
     )
 

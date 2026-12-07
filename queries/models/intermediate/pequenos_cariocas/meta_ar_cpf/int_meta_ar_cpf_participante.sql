@@ -112,7 +112,7 @@ select
     app.status_inativo_motivo,
     part.pic.data_ingresso as data_ingresso,
     app.situacao,
-    date '{{ var("data_particao", "2026-11-13") }}' as data_particao,
+    (select max(data_particao) from {{ ref('raw_identificacao_primeira_pessoa') }}) as data_particao,
     (select max(data_particao) from {{ ref('raw_identificacao_primeira_pessoa') }}) as data_base_cadunico,
     current_date() as data_referencia_participante
 from app

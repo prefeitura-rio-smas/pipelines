@@ -2,7 +2,7 @@
 
 with m as (
     select * from {{ ref('int_meta_ar_cpf_estado') }}
-    where data_particao = date '{{ var("data_particao", "2026-11-13") }}'
+    where data_particao = (select max(data_particao) from {{ ref('int_meta_ar_cpf_estado') }})
 ),
 cw as (
     select * from {{ source('pequenos_cariocas', 'crosswalk_meta_acordo_resultados_cpf') }}

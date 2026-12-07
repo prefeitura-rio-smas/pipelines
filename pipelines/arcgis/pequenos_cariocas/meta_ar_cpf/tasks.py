@@ -11,11 +11,12 @@ from pipelines.arcgis.pequenos_cariocas.tasks import (
     _to_arcgis_value,
 )
 from pipelines.arcgis.utils import _get_arcgis_token, bq_client, resolve_arcgis_url
+from pipelines.arcgis.pequenos_cariocas.meta_ar_cpf.constants import (
+    CREATE_TABLE,
+    DATASET,
+    IS_PROD,
+)
 
-# Resolve dataset e nomes de tabela por ambiente (MODE)
-IS_PROD = settings.GCP_PROJECT == "rj-smas"
-DATASET = "pequenos_cariocas" if IS_PROD else "pic"
-CREATE_TABLE_NAME = "meta_ar_cpf__create"
 CW_TABLE_NAME = "crosswalk_meta_acordo_resultados_cpf" if IS_PROD else "crosswalk_meta_ar_cpf"
 
 
@@ -51,7 +52,7 @@ def apply_arcgis_adds(item_id: str, layer_idx: int = 0):
     logger = prefect.get_run_logger()
     client = bq_client()
     project = settings.GCP_PROJECT
-    create_table = f"{project}.{DATASET}.{CREATE_TABLE_NAME}"
+    create_table = f"{project}.{DATASET}.{CREATE_TABLE}"
     cw_table = f"{project}.{DATASET}.{CW_TABLE_NAME}"
 
     # 1. Garantir que crosswalk existe
