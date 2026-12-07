@@ -82,6 +82,19 @@
         'peti_desligamento_motivo_do_desligamento',
         'peti_desligamento_outros',
     ],
+    'paefi_retorno': [
+        'paefi_retorno_data_do_desligamento',
+        'paefi_retorno_motivos_do_desligamento',
+        'paefi_retorno_outros',
+    ],
+    'penas_alternativas': [
+        'penas_alternativas_data_em_que_o_usuario_se_apresentou',
+        'penas_alternativas_data_de_inicio_da_prestacao_de_servicos',
+        'penas_alternativas_tempo_de_cumprimento_da_pena_alternativa',
+        'penas_alternativas_local_onde_esta_cumprindo_a_pena',
+        'penas_alternativas_data_do_desligamento',
+        'penas_alternativas_motivo_do_desligamento',
+    ],
 } %}
 {# Concatena os campos na ordem dos assuntos, preservando a ordem das agregações. #}
 {% set campos_respostas = campos_por_assunto.values() | sum(start=[]) %}
@@ -98,7 +111,9 @@ with formularios as (
             'CREAS - MSE - RETORNO',
             'CREAS - Adolescente em trabalho não regulamentado e PETI - Programa de Erradicação do Trabalho Infantil',
             'CREAS - Participação em SCFV - Público prioritário / MSE e Trab. Infantil',
-            'CREAS - PETI - DESLIGAMENTO - Programa de Erradicação do Trabalho Infantil'
+            'CREAS - PETI - DESLIGAMENTO - Programa de Erradicação do Trabalho Infantil',
+            'CREAS - PAEFI - RETORNO - Plano de Acompanhamento Familiar',
+            'CREAS - Penas e Medidas Alternativas'
         )
     group by p.id_usuario
 ),
@@ -119,12 +134,40 @@ participacoes as (
     group by p.id_usuario
 ),
 
+paefi_servicos as (
+    select
+        m.id_usuario,
+        h.id_unidade,
+        safe_cast(h.data_cadastro as date) as paefi_data_inclusao,
+        safe_cast(h.data_cancelamento as date) as paefi_data_desligamento
+    from {{ ref('int_familias') }} as f
+    cross join unnest(f.membros) as m
+    inner join {{ ref('dim_usuarios') }} as u on m.id_usuario = u.id_usuario
+    inner join {{ ref('int_servicos_agregados') }} as s on f.id_familia = s.id_familia
+    cross join unnest(s.servicos_historico) as h
+    where h.nome_servico_socioassistencial = 'PAEFI'
+    qualify row_number() over (
+        partition by m.id_usuario, h.id_unidade
+        order by
+            m.is_atual desc,
+            safe_cast(h.data_cadastro as date) desc nulls last,
+            safe_cast(h.data_cancelamento as date) desc nulls last,
+            f.id_familia desc
+    ) = 1
+),
+
+paefi_usuarios as (
+    select distinct id_usuario from paefi_servicos
+),
+
 perfil_geral as (
     select
-        coalesce(f.id_usuario, p.id_usuario) as id_usuario,
+        coalesce(f.id_usuario, p.id_usuario, pa.id_usuario) as id_usuario,
         coalesce(f.historico, []) as historico,
         coalesce(p.participacoes, []) as participacoes
-    from formularios as f full outer join participacoes as p on f.id_usuario = p.id_usuario
+    from formularios as f
+    full outer join participacoes as p on f.id_usuario = p.id_usuario
+    full outer join paefi_usuarios as pa on coalesce(f.id_usuario, p.id_usuario) = pa.id_usuario
 ),
 
 base_historico as (
@@ -143,12 +186,26 @@ base_participacoes as (
     group by id_usuario_unidade
 ),
 
+base_paefi as (
+    select
+        concat(cast(id_usuario as string), ':', coalesce(cast(id_unidade as string), '')) as id_usuario_unidade,
+        id_unidade as paefi_id_unidade,
+        paefi_data_inclusao,
+        paefi_data_desligamento
+    from paefi_servicos
+),
+
 creas_escopo as (
     select
-        coalesce(h.id_usuario_unidade, p.id_usuario_unidade) as id_usuario,
+        coalesce(h.id_usuario_unidade, p.id_usuario_unidade, pa.id_usuario_unidade) as id_usuario,
         coalesce(h.historico, []) as historico,
-        coalesce(p.participacoes, []) as participacoes
-    from base_historico as h full join base_participacoes as p on h.id_usuario_unidade = p.id_usuario_unidade
+        coalesce(p.participacoes, []) as participacoes,
+        pa.paefi_id_unidade,
+        pa.paefi_data_inclusao,
+        pa.paefi_data_desligamento
+    from base_historico as h
+    full join base_participacoes as p on h.id_usuario_unidade = p.id_usuario_unidade
+    full join base_paefi as pa on coalesce(h.id_usuario_unidade, p.id_usuario_unidade) = pa.id_usuario_unidade
 ),
 
 registros as (
@@ -161,6 +218,8 @@ registros as (
             when h.titulo_formulario = 'CREAS - Adolescente em trabalho não regulamentado e PETI - Programa de Erradicação do Trabalho Infantil' then 'peti'
             when h.titulo_formulario = 'CREAS - Participação em SCFV - Público prioritário / MSE e Trab. Infantil' then 'scfv'
             when h.titulo_formulario = 'CREAS - PETI - DESLIGAMENTO - Programa de Erradicação do Trabalho Infantil' then 'peti_desligamento'
+            when h.titulo_formulario = 'CREAS - PAEFI - RETORNO - Plano de Acompanhamento Familiar' then 'paefi_retorno'
+            when h.titulo_formulario = 'CREAS - Penas e Medidas Alternativas' then 'penas_alternativas'
         end as assunto
     from creas_escopo as p, unnest(p.historico) as h
 ),
@@ -253,7 +312,16 @@ campos_unicos as (
             struct('CREAS - Participação em SCFV - Público prioritário / MSE e Trab. Infantil' as titulo, 'Órgão de origem do acolhimento' as rotulo, 'scfv_orgao_de_origem_do_acolhimento' as coluna),
             struct('CREAS - PETI - DESLIGAMENTO - Programa de Erradicação do Trabalho Infantil' as titulo, 'Data do desligamento do PETI' as rotulo, 'peti_desligamento_data_do_desligamento_do_peti' as coluna),
             struct('CREAS - PETI - DESLIGAMENTO - Programa de Erradicação do Trabalho Infantil' as titulo, 'Motivo do desligamento' as rotulo, 'peti_desligamento_motivo_do_desligamento' as coluna),
-            struct('CREAS - PETI - DESLIGAMENTO - Programa de Erradicação do Trabalho Infantil' as titulo, 'Outros' as rotulo, 'peti_desligamento_outros' as coluna)
+            struct('CREAS - PETI - DESLIGAMENTO - Programa de Erradicação do Trabalho Infantil' as titulo, 'Outros' as rotulo, 'peti_desligamento_outros' as coluna),
+            struct('CREAS - PAEFI - RETORNO - Plano de Acompanhamento Familiar' as titulo, 'Data do desligamento' as rotulo, 'paefi_retorno_data_do_desligamento' as coluna),
+            struct('CREAS - PAEFI - RETORNO - Plano de Acompanhamento Familiar' as titulo, 'Motivos do Desligamento' as rotulo, 'paefi_retorno_motivos_do_desligamento' as coluna),
+            struct('CREAS - PAEFI - RETORNO - Plano de Acompanhamento Familiar' as titulo, 'Outros' as rotulo, 'paefi_retorno_outros' as coluna),
+            struct('CREAS - Penas e Medidas Alternativas' as titulo, 'Data em que o usuário se apresentou' as rotulo, 'penas_alternativas_data_em_que_o_usuario_se_apresentou' as coluna),
+            struct('CREAS - Penas e Medidas Alternativas' as titulo, 'Data de início da prestação de serviços' as rotulo, 'penas_alternativas_data_de_inicio_da_prestacao_de_servicos' as coluna),
+            struct('CREAS - Penas e Medidas Alternativas' as titulo, 'Tempo de cumprimento da pena alternativa' as rotulo, 'penas_alternativas_tempo_de_cumprimento_da_pena_alternativa' as coluna),
+            struct('CREAS - Penas e Medidas Alternativas' as titulo, 'Local onde está cumprindo a pena' as rotulo, 'penas_alternativas_local_onde_esta_cumprindo_a_pena' as coluna),
+            struct('CREAS - Penas e Medidas Alternativas' as titulo, 'Data do desligamento' as rotulo, 'penas_alternativas_data_do_desligamento' as coluna),
+            struct('CREAS - Penas e Medidas Alternativas' as titulo, 'Motivo do desligamento' as rotulo, 'penas_alternativas_motivo_do_desligamento' as coluna)
         ]) as mapa
         on
             r.titulo_formulario = mapa.titulo
@@ -287,7 +355,11 @@ perfil as (
         u_passo.nome_unidade as passo_a_passo_ultima_unidade,
         p.participacoes[safe_offset(array_length(p.participacoes) - 1)].nome_atividade as passo_a_passo_ultima_atividade,
         p.participacoes[safe_offset(array_length(p.participacoes) - 1)].data_presenca as passo_a_passo_ultima_data,
-        p.participacoes[safe_offset(array_length(p.participacoes) - 1)].hora_presenca as passo_a_passo_ultima_hora
+        p.participacoes[safe_offset(array_length(p.participacoes) - 1)].hora_presenca as passo_a_passo_ultima_hora,
+        p.paefi_id_unidade,
+        u_paefi.nome_unidade as paefi_nome_unidade,
+        p.paefi_data_inclusao,
+        p.paefi_data_desligamento
     from creas_escopo as p
     left join respostas on p.id_usuario = respostas.id_usuario
     left join ultimos as r_mse on p.id_usuario = r_mse.id_usuario and r_mse.assunto = 'mse'
@@ -300,6 +372,11 @@ perfil as (
     left join {{ ref('dim_unidades') }} as u_scfv on r_scfv.id_unidade = u_scfv.id_unidade
     left join ultimos as r_peti_desligamento on p.id_usuario = r_peti_desligamento.id_usuario and r_peti_desligamento.assunto = 'peti_desligamento'
     left join {{ ref('dim_unidades') }} as u_peti_desligamento on r_peti_desligamento.id_unidade = u_peti_desligamento.id_unidade
+    left join ultimos as r_paefi_retorno on p.id_usuario = r_paefi_retorno.id_usuario and r_paefi_retorno.assunto = 'paefi_retorno'
+    left join {{ ref('dim_unidades') }} as u_paefi_retorno on r_paefi_retorno.id_unidade = u_paefi_retorno.id_unidade
+    left join ultimos as r_penas_alternativas on p.id_usuario = r_penas_alternativas.id_usuario and r_penas_alternativas.assunto = 'penas_alternativas'
+    left join {{ ref('dim_unidades') }} as u_penas_alternativas on r_penas_alternativas.id_unidade = u_penas_alternativas.id_unidade
+    left join {{ ref('dim_unidades') }} as u_paefi on p.paefi_id_unidade = u_paefi.id_unidade
 
     left join {{ ref('dim_unidades') }} as u_passo on p.participacoes[safe_offset(array_length(p.participacoes) - 1)].id_unidade = u_passo.id_unidade
 ),
