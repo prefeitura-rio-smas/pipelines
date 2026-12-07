@@ -1,0 +1,9 @@
+version: 2
+
+models:
+  - name: meta_ar_cpf__create
+    description: "CRUD create: pessoas monitoradas no mart sem objectid na crosswalk."
+    tags: [meta_ar_cpf]
+    columns:
+      - name: id_membro_familia
+        tests: [not_null, unique]

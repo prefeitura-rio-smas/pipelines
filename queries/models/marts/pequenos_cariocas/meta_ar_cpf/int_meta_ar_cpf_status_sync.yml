@@ -1,0 +1,23 @@
+version: 2
+
+sources:
+  - name: meta_ar_cpf_full
+    database: "{{ 'rj-smas' if target.name == 'prod' else 'rj-smas-dev' }}"
+    schema: "{{ 'pequenos_cariocas' if target.name == 'prod' else 'pic' }}"
+    tables:
+      - name: meta_acordo_resultados_cpf
+      - name: pequenos_cariocas_meta_ar_cpf_dev
+  - name: meta_ar_cpf_aux
+    database: rj-smas
+    schema: pequenos_cariocas
+    tables:
+      - name: motivo_inativo_meta_ar_cpf
+
+models:
+  - name: int_meta_ar_cpf_status_sync
+    description: "Inativos na crosswalk que saíram da última partição do produto completo."
+    columns:
+      - name: id_membro_familia
+        tests: [not_null, unique]
+      - name: objectid_arcgis
+        tests: [not_null]

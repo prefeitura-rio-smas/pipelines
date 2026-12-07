@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: int_meta_ar_cpf_gap
+    description: "Gap: ativo, situação irregular, protocolo de CPF irregular e sem CPF."
+    columns:
+      - name: id_membro_familia
+        tests: [not_null, unique]
+      - name: data_ingresso
+        description: "Ingresso no Programa."
+      - name: data_particao
+        description: "Partição de referência."
+        tests: [not_null]
+      - name: status_gap
+        description: "Sempre 'em_gap'."
+      - name: cpf_pic
+        description: "CPF do app/PIC."
+      - name: cpf_cadun
+        description: "CPF do CadÚnico."
+      - name: cas
+        description: "CAS."

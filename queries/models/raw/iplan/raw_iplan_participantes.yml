@@ -1,0 +1,18 @@
+version: 2
+
+sources:
+  - name: iplan
+    database: "{{ 'rj-smas-dev' if target.name == 'test' else 'rj-crm-registry' }}"
+    schema: "{{ 'pic_meta_ar_cpf_test' if target.name == 'test' else 'projeto_pequenos_cariocas' }}"
+    tables:
+      - name: participantes
+      - name: protocolo_estado_atual
+
+models:
+  - name: raw_iplan_participantes
+    description: "Participantes do PIC/iplan com o record pic (status, data_ingresso, grupo)."
+    columns:
+      - name: id_membro_familia
+        tests: [not_null, unique]
+      - name: pic
+        description: "Record pic do participantes."

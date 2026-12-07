@@ -1,0 +1,12 @@
+version: 2
+
+models:
+  - name: raw_iplan_protocolo
+    description: "Protocolo de estado atual do PIC/iplan."
+    columns:
+      - name: id_membro_familia
+        tests: [not_null]
+      - name: protocolo_id
+        tests: [not_null]
+      - name: protocolo_status
+        description: "Status do protocolo."
