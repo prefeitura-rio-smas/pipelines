@@ -32,6 +32,7 @@ ultimos_formularios as (
         id_usuario,
         id_unidade,
         titulo_formulario,
+        data_ocorrencia,
         campos
     from formularios
     qualify row_number() over (
@@ -49,6 +50,7 @@ campos_unicos as (
         f.id_usuario,
         f.id_unidade,
         f.titulo_formulario,
+        f.data_ocorrencia,
         lower(trim(c.label)) as rotulo,
         nullif(trim(c.valor), '') as valor
     from ultimos_formularios as f
@@ -69,6 +71,7 @@ respostas as (
         string_agg(if(titulo_formulario = 'CREAS - Adolescente em trabalho não regulamentado e PETI - Programa de Erradicação do Trabalho Infantil' and rotulo = 'data da inclusão no peti', valor, null), ', ' order by valor) as peti_data_inclusao,
         string_agg(if(titulo_formulario = 'CREAS - PETI - DESLIGAMENTO - Programa de Erradicação do Trabalho Infantil' and rotulo = 'data do desligamento do peti', valor, null), ', ' order by valor) as peti_data_desligamento,
         string_agg(if(titulo_formulario = 'CREAS - PAEFI - RETORNO - Plano de Acompanhamento Familiar' and rotulo = 'motivos do desligamento', valor, null), ', ' order by valor) as paefi_motivo_desligamento,
+        max(if(titulo_formulario = 'CREAS - PAEFI - RETORNO - Plano de Acompanhamento Familiar', data_ocorrencia, null)) as paefi_retorno_data_ocorrencia,
         string_agg(if(titulo_formulario = 'CREAS - Penas e Medidas Alternativas' and rotulo = 'data de início da prestação de serviços', valor, null), ', ' order by valor) as penas_alternativas_data_inicio,
         string_agg(if(titulo_formulario = 'CREAS - Penas e Medidas Alternativas' and rotulo = 'data do desligamento', valor, null), ', ' order by valor) as penas_alternativas_data_desligamento
     from campos_unicos
@@ -92,8 +95,9 @@ paefi as (
         partition by m.id_usuario, h.id_unidade
         order by
             m.is_atual desc,
-            safe_cast(h.data_cadastro as date) desc nulls last,
-            safe_cast(h.data_cancelamento as date) desc nulls last,
+            h.data_cadastro desc nulls last,
+            (h.data_cancelamento is null) desc,
+            h.data_cancelamento desc nulls last,
             f.id_familia desc
     ) = 1
 ),
@@ -115,7 +119,12 @@ perfil_por_unidade as (
             r.peti_data_desligamento,
             p.paefi_data_inclusao,
             p.paefi_data_desligamento,
-            r.paefi_motivo_desligamento,
+            if(
+                p.paefi_data_inclusao is null
+                or r.paefi_retorno_data_ocorrencia >= p.paefi_data_inclusao,
+                r.paefi_motivo_desligamento,
+                null
+            ) as paefi_motivo_desligamento,
             r.penas_alternativas_data_inicio,
             r.penas_alternativas_data_desligamento
         ) as creas
