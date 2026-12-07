@@ -58,6 +58,9 @@ select
             {% else %}coalesce({{ assunto }}.{{ campo }}, ''){% endif %} as {{ nome_campo_perfil_centro_pop(assunto, campo) }}
 {% endfor %}
 {% endfor %}
+    , atendimento_social.empregabilidade_imediata
+    , atendimento_social.capacidade_habilidades
+    , atendimento_social.interesse_curso
 from usuarios as u
 left join unidades_atendimento as unidades on u.id_usuario = unidades.id_usuario
 {% for assunto in assuntos_perfil_centro_pop() %}

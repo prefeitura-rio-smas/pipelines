@@ -9,7 +9,7 @@
     )
 {% endmacro %}
 
-{% macro valores_campos_centro_pop(campos, labels, modo='texto') %}
+{% macro valores_campos_centro_pop(campos, labels, modo='texto', normalizar_rotulo=false) %}
     array(
         select distinct valor from (
             select
@@ -21,8 +21,13 @@
 {{ normalizar_texto_centro_pop('c.valor') }}
 {% endif %} as valor
             from unnest({{ campos }}) as c
-            where regexp_replace(trim(c.label), r':\s*$', '') in (
-                {% for label in labels %}'{{ label }}'{% if not loop.last %}, {% endif %}{% endfor %}
+            where
+                {% if normalizar_rotulo %}
+                    regexp_replace(lower(trim(c.label)), r'[\p{P}\s]+$', '')
+                {% else %}
+                    regexp_replace(trim(c.label), r':\s*$', '')
+                {% endif %} in (
+                {% for label in labels %}'{{ label | lower if normalizar_rotulo else label }}'{% if not loop.last %}, {% endif %}{% endfor %}
             )
         ) where valor is not null order by valor
     )
@@ -46,6 +51,7 @@
 {% endmacro %}
 
 {% macro registros_centro_pop() %}
+{% set titulo_atendimento_social = 'Centro POP - Atendimento Social' %}
 with formularios as (
     select p.id_usuario, f.*, posicao
     from ({{ agrupar_formularios(ref('int_formularios')) }}) p, unnest(p.formularios) f with offset posicao
@@ -74,6 +80,9 @@ valores as (
         {{ valores_campos_centro_pop('f.campos', ['Possui referências familiares?'], 'flag') }} referencias,
         {{ valores_campos_centro_pop('f.campos', ['Território da referência familiar']) }} territorios,
         {{ valores_campos_centro_pop('f.campos', ['Existe possibilidade de reinserção familiar?'], 'flag') }} reinsercoes,
+        {{ valores_campos_centro_pop('f.campos', ['Está pronto para empregabilidade imediata'], 'flag', normalizar_rotulo=true) }} empregabilidades,
+        {{ valores_campos_centro_pop('f.campos', ['Descrição das capacidades/habilidades'], normalizar_rotulo=true) }} habilidades,
+        {{ valores_campos_centro_pop('f.campos', ['Tem interesse em fazer curso'], 'flag', normalizar_rotulo=true) }} interesses_curso,
         {{ valores_campos_centro_pop('f.campos', ['Faz uso de substâncias psicoativas?'], 'flag') }} substancias,
         {{ valores_campos_centro_pop('f.campos', ['Situação']) }} situacoes,
         {{ valores_campos_centro_pop('f.campos', ['Local onde faz tratamento']) }} tratamentos,
@@ -104,6 +113,9 @@ html as (
             'motivo_secundario_permanencia_rua': 'if(array_length(v.motivos_rua) = 1, v.motivos_rua[safe_offset(0)], null)',
             'possui_referencias_familiares': 'if(array_length(v.referencias) = 1, v.referencias[safe_offset(0)], null)', 'territorio_referencia_familia': 'if(array_length(v.territorios) = 1, v.territorios[safe_offset(0)], null)',
             'possibilidade_reinsercao_familiar': 'if(array_length(v.reinsercoes) = 1, v.reinsercoes[safe_offset(0)], null)', 'uso_substancias_psicoativas': 'if(array_length(v.substancias) = 1, v.substancias[safe_offset(0)], null)',
+            'empregabilidade_imediata': 'if(array_length(v.empregabilidades) = 1, v.empregabilidades[safe_offset(0)], null)',
+            'capacidade_habilidades': 'if(array_length(v.habilidades) = 1, v.habilidades[safe_offset(0)], null)',
+            'interesse_curso': 'if(array_length(v.interesses_curso) = 1, v.interesses_curso[safe_offset(0)], null)',
             'situacao_saude': "nullif(array_to_string(v.situacoes, ' | '), '')", 'local_tratamento': "nullif(array_to_string(v.tratamentos, ' | '), '')",
             'data_desligamento': 'safe_cast(if(array_length(v.desligamentos) = 1, v.desligamentos[safe_offset(0)], null) as date)', 'data_desligamento_informada': "array_to_string(v.desligamentos_originais, ' | ')",
             'motivo_desligamento': 'if(array_length(v.motivos_desligamento) = 1, v.motivos_desligamento[safe_offset(0)], null)', 'motivo_desligamento_outros': 'if(array_length(v.outros_desligamento) = 1, v.outros_desligamento[safe_offset(0)], null)',
@@ -113,6 +125,8 @@ html as (
             'data_inclusao_pai': 'Centro POP - Plano de Atendimento Individual (PAI)', 'data_inclusao_informada': 'Centro POP - Plano de Atendimento Individual (PAI)',
             'motivo_secundario_permanencia_rua': 'Centro POP - Atendimento Social', 'possui_referencias_familiares': 'Centro POP - Atendimento Social',
             'territorio_referencia_familia': 'Centro POP - Atendimento Social', 'possibilidade_reinsercao_familiar': 'Centro POP - Atendimento Social',
+            'empregabilidade_imediata': titulo_atendimento_social, 'capacidade_habilidades': titulo_atendimento_social,
+            'interesse_curso': titulo_atendimento_social,
             'uso_substancias_psicoativas': 'Situação de Saúde', 'situacao_saude': 'Situação de Saúde', 'local_tratamento': 'Situação de Saúde',
             'data_desligamento': 'Centro POP - Desligamento PAI', 'data_desligamento_informada': 'Centro POP - Desligamento PAI',
             'motivo_desligamento': 'Centro POP - Desligamento PAI', 'motivo_desligamento_outros': 'Centro POP - Desligamento PAI'
@@ -133,6 +147,9 @@ html as (
             if(v.titulo_formulario = 'Centro POP - Atendimento Social', array_length(v.referencias), 0),
             if(v.titulo_formulario = 'Centro POP - Atendimento Social', array_length(v.territorios), 0),
             if(v.titulo_formulario = 'Centro POP - Atendimento Social', array_length(v.reinsercoes), 0),
+            if(v.titulo_formulario = '{{ titulo_atendimento_social }}', array_length(v.empregabilidades), 0),
+            if(v.titulo_formulario = '{{ titulo_atendimento_social }}', array_length(v.habilidades), 0),
+            if(v.titulo_formulario = '{{ titulo_atendimento_social }}', array_length(v.interesses_curso), 0),
             if(v.titulo_formulario = 'Situação de Saúde', array_length(v.substancias), 0),
             if(v.titulo_formulario = 'Centro POP - Desligamento PAI', array_length(v.desligamentos), 0),
             if(v.titulo_formulario = 'Centro POP - Desligamento PAI', array_length(v.motivos_desligamento), 0),
@@ -221,8 +238,8 @@ from registros r left join {{ ref('dim_unidades') }} u on r.id_unidade = u.id_un
 {% endfor %}
 {% endif %}
 {% endfor %}
-    , 'Não Informado' as flag_empregabilidade_imediata
-    , 'Não Informado' as capacidade_habilidades
-    , 'Não Informado' as flag_interesse_curso
+    , coalesce({{ alias }}.empregabilidade_imediata, 'Não Informado') as flag_empregabilidade_imediata
+    , coalesce({{ alias }}.capacidade_habilidades, 'Não Informado') as capacidade_habilidades
+    , coalesce({{ alias }}.interesse_curso, 'Não Informado') as flag_interesse_curso
     , if(nullif(trim(cast({{ alias }}.data_inclusao_pai as string)), '') is not null, 'Sim', 'Não') as flag_incluido_acompanhamento_pai
 {% endmacro %}
