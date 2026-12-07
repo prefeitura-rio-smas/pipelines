@@ -188,21 +188,21 @@ base_participacoes as (
 
 base_paefi as (
     select
-        concat(cast(id_usuario as string), ':', coalesce(cast(id_unidade as string), '')) as id_usuario_unidade,
         id_unidade as paefi_id_unidade,
         paefi_data_inclusao,
-        paefi_data_desligamento
+        paefi_data_desligamento,
+        concat(cast(id_usuario as string), ':', coalesce(cast(id_unidade as string), '')) as id_usuario_unidade
     from paefi_servicos
 ),
 
 creas_escopo as (
     select
-        coalesce(h.id_usuario_unidade, p.id_usuario_unidade, pa.id_usuario_unidade) as id_usuario,
-        coalesce(h.historico, []) as historico,
-        coalesce(p.participacoes, []) as participacoes,
         pa.paefi_id_unidade,
         pa.paefi_data_inclusao,
-        pa.paefi_data_desligamento
+        pa.paefi_data_desligamento,
+        coalesce(h.id_usuario_unidade, p.id_usuario_unidade, pa.id_usuario_unidade) as id_usuario,
+        coalesce(h.historico, []) as historico,
+        coalesce(p.participacoes, []) as participacoes
     from base_historico as h
     full join base_participacoes as p on h.id_usuario_unidade = p.id_usuario_unidade
     full join base_paefi as pa on coalesce(h.id_usuario_unidade, p.id_usuario_unidade) = pa.id_usuario_unidade
