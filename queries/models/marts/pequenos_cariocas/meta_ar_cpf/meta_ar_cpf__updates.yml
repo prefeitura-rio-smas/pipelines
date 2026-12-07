@@ -1,0 +1,31 @@
+version: 2
+
+sources:
+  - name: arcgis_raw
+    description: "Meta AR CPF — ArcGIS (SIURB)."
+    database: rj-smas
+    schema: arcgis_raw
+    tables:
+      - name: meta_ar_cpf_raw
+        description: "Crosswalk Meta AR CPF (ArcGIS) — used by the meta_ar_cpf feedback flow."
+
+models:
+  - name: meta_ar_cpf__create
+    description: "CRUD create: pessoas monitoradas no mart sem objectid na crosswalk."
+    tags: [meta_ar_cpf]
+    columns:
+      - name: id_membro_familia
+        tests: [not_null, unique]
+
+  - name: meta_ar_cpf__updates
+    description: >
+      CRUD update: diff de dados P1 e status/inativação contra o layer.
+      `tipo`/`fonte` são apenas para log; não vão no payload do ArcGIS.
+    tags: [meta_ar_cpf]
+    columns:
+      - name: objectid
+        tests: [not_null, unique]
+      - name: tipo
+        description: "dados | status"
+      - name: fonte
+        description: "produto | status"

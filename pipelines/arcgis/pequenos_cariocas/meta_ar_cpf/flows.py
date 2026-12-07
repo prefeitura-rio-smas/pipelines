@@ -4,18 +4,13 @@ from pipelines.arcgis.tasks import load_arcgis_to_bigquery
 from pipelines.arcgis.pequenos_cariocas.tasks import apply_arcgis_feedback
 from pipelines.arcgis.pequenos_cariocas.meta_ar_cpf.tasks import (
     apply_arcgis_adds,
-    apply_arcgis_status_sync,
     DATASET,
 )
 import os
 
 ITEM_ID = "66155d9b7ccf47d89af31a2bc8ddc5eb"
 
-DELTA_TABLE = (
-    "delta_feedback_meta_acordo_resultados_cpf"
-    if DATASET == "pequenos_cariocas"
-    else "delta_feedback_meta_ar_cpf"
-)
+UPDATES_TABLE = "meta_ar_cpf__updates"
 
 # --- Subflows ---
 
@@ -47,17 +42,16 @@ def flow_transform_meta_ar_cpf():
 @flow(name="Meta AR CPF | Write-back")
 def flow_feedback_meta_ar_cpf():
     """Envia atualizações de volta para o ArcGIS."""
-    adds = apply_arcgis_adds(item_id=ITEM_ID, layer_idx=0)
+    creates = apply_arcgis_adds(item_id=ITEM_ID, layer_idx=0)
 
     updates = apply_arcgis_feedback(
         item_id=ITEM_ID,
-        delta_table=DELTA_TABLE,
+        delta_table=UPDATES_TABLE,
         layer_idx=0,
         dataset=DATASET,
     )
 
-    sync = apply_arcgis_status_sync(item_id=ITEM_ID, layer_idx=0)
-    return {"adds": adds, "updates": updates, "sync": sync}
+    return {"create": creates, "updates": updates}
 
 
 # --- Flows Públicos ---

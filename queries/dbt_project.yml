@@ -10,6 +10,9 @@ vars:
   # de alterá-los; ficam centralizados aqui para não ficarem hardcoded na mart.
   corte_extrema_pobreza: 218
   id_vulnerabilidade_descumprimento_condicionalidades: 1
+  # Recorte de membros do Meta AR CPF: base do CadÚnico de setembro/2026.
+  # Para ampliar o recorte no futuro, altere apenas este parâmetro.
+  data_corte_membros: "2026-09-30"
 
 seeds:
   queries:

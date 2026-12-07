@@ -17,6 +17,13 @@ base as (
 latest as (
     select max(data_particao) as data_particao from base
 ),
+estado as (
+    select id_membro_familia, data_particao
+    from {{ ref('int_meta_ar_cpf_estado') }}
+),
+latest_estado as (
+    select max(data_particao) as data_particao from estado
+),
 motivo as (
     select id_membro_familia, status, status_inativo_motivo, cpf, protocolo_status
     from {{ source('meta_ar_cpf_aux', 'motivo_inativo_meta_ar_cpf') }}
@@ -35,4 +42,9 @@ where not exists (
     select 1 from base f
     where f.id_membro_familia = cw.id_membro_familia
       and f.data_particao = (select data_particao from latest)
+)
+and not exists (
+    select 1 from estado e
+    where e.id_membro_familia = cw.id_membro_familia
+      and e.data_particao = (select data_particao from latest_estado)
 )

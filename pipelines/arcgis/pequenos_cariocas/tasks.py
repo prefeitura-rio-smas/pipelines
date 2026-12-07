@@ -70,10 +70,16 @@ def apply_arcgis_feedback(
     for row in rows:
         attributes = {}
         for col, value in row.items():
+            if col.lower() in ("tipo", "fonte"):
+                continue
+
             clean_value = value
             if str(value).strip().lower() in ["none", "nan", "null", ""]:
                 clean_value = None
-            
+
+            if clean_value is None:
+                continue
+
             if col.lower() == "objectid":
                 attributes["objectid"] = int(value)
             else:

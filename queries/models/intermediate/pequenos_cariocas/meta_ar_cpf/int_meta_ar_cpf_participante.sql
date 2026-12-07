@@ -6,6 +6,12 @@ with app as (
 part as (
     select * from {{ ref('raw_iplan_participantes') }}
 ),
+membros as (
+    select distinct id_familia
+    from {{ ref('raw_identificacao_primeira_pessoa') }}
+    where data_particao <= date '{{ var("data_corte_membros", "2026-09-30") }}'
+      and estado_cadastral = 'Cadastrado'
+),
 rf as (
     select id_familia, id_membro_familia, nome, data_particao
     from {{ ref('raw_identificacao_primeira_pessoa') }}
@@ -120,4 +126,6 @@ left join doc doc_rf on rf.id_membro_familia = doc_rf.id_membro_familia
 left join tel on app.id_familia = tel.id_familia
 left join en on app.id_familia = en.id_familia
 left join utl on en.id_unidade_territorial = utl.utl_codigo
+left join membros mb on app.id_familia = mb.id_familia
 where app.status = 'Ativo'
+  and mb.id_familia is not null

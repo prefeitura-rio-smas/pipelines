@@ -15,8 +15,7 @@ from pipelines.arcgis.utils import _get_arcgis_token, bq_client, resolve_arcgis_
 # Resolve dataset e nomes de tabela por ambiente (MODE)
 IS_PROD = settings.GCP_PROJECT == "rj-smas"
 DATASET = "pequenos_cariocas" if IS_PROD else "pic"
-ADDS_TABLE_NAME = "int_meta_ar_cpf_adds"
-STATUS_TABLE_NAME = "int_meta_ar_cpf_status_sync"
+CREATE_TABLE_NAME = "meta_ar_cpf__create"
 CW_TABLE_NAME = "crosswalk_meta_acordo_resultados_cpf" if IS_PROD else "crosswalk_meta_ar_cpf"
 
 
@@ -52,14 +51,14 @@ def apply_arcgis_adds(item_id: str, layer_idx: int = 0):
     logger = prefect.get_run_logger()
     client = bq_client()
     project = settings.GCP_PROJECT
-    adds_table = f"{project}.{DATASET}.{ADDS_TABLE_NAME}"
+    create_table = f"{project}.{DATASET}.{CREATE_TABLE_NAME}"
     cw_table = f"{project}.{DATASET}.{CW_TABLE_NAME}"
 
     # 1. Garantir que crosswalk existe
     ensure_crosswalk_table()
 
-    # 2. Candidatos a add já vêm resolvidos pelo dbt (mart × crosswalk)
-    query = f"SELECT * FROM `{adds_table}`"
+    # 2. Candidatos a create já vêm resolvidos pelo dbt (mart × crosswalk)
+    query = f"SELECT * FROM `{create_table}`"
     rows = client.query(query).to_dataframe()
 
     if rows.empty:
@@ -158,86 +157,3 @@ def apply_arcgis_adds(item_id: str, layer_idx: int = 0):
 
     logger.info(f"Total adicionado: {total_added}")
     return total_added
-
-
-@task
-def apply_arcgis_status_sync(item_id: str, layer_idx: int = 0):
-    """
-    Marca status_monitoramento_cpf='inativo' no ArcGIS para pessoas que estão
-    na crosswalk mas não aparecem mais na última partição da _dev.
-    Grava também:
-    - data_saida = última partição em que a pessoa apareceu na _dev (somente
-      quando há histórico; sem fallback para a data da rodada, para não
-      "flutuar" o data_saida a cada execução)
-    - status = status real do programa (do espelho, alimentado pelo incremental)
-    - status_inativo_motivo = motivo da inativação (do espelho)
-    - cpf_pic = CPF de quem obteve (do espelho) — propaga o CPF para o produto
-    - protocolo_status = status do protocolo de CPF (do espelho) — propaga a
-      regularização do protocolo de quem saiu do recorte
-    """
-    logger = prefect.get_run_logger()
-    client = bq_client()
-    project = settings.GCP_PROJECT
-    status_table = f"{project}.{DATASET}.{STATUS_TABLE_NAME}"
-
-    # 1. Inativos já vêm resolvidos pelo dbt (crosswalk + produto completo + espelho).
-    query = f"SELECT * FROM `{status_table}`"
-    rows = client.query(query).to_dataframe()
-
-    if rows.empty:
-        logger.info("Nenhum inativo para atualizar.")
-        return 0
-
-    logger.info(f"Marcando {len(rows)} inativos...")
-
-    # 2. Resolver URL
-    service_url = resolve_arcgis_url(item_id, layer_idx)
-    token = _get_arcgis_token()
-    edits_url = f"{service_url}/applyEdits"
-
-    # 3. Montar payload (objectid + status_monitoramento_cpf + data_saida quando houver
-    #    histórico + status do programa, status_inativo_motivo, cpf e protocolo_status
-    #    quando o espelho tiver — cpf/protocolo propagam o CPF obtido e a regularização
-    #    do protocolo de quem saiu do recorte e não passa mais pelo delta/feedback)
-    updates = []
-    for _, row in rows.iterrows():
-        attrs = {
-            "objectid": int(row["objectid_arcgis"]),
-            "status_monitoramento_cpf": "inativo",
-        }
-        if not pd.isna(row["data_saida"]):
-            data_saida_iso = pd.Timestamp(row["data_saida"]).strftime("%Y-%m-%d")
-            attrs["data_saida"] = _to_arcgis_value("data_saida", data_saida_iso)
-        if not pd.isna(row["status_programa"]):
-            attrs["status"] = row["status_programa"]
-        if not pd.isna(row["status_inativo_motivo"]):
-            attrs["status_inativo_motivo"] = row["status_inativo_motivo"]
-        if not pd.isna(row["cpf_programa"]):
-            attrs["cpf_pic"] = row["cpf_programa"]
-            attrs["cpf_cadun"] = row["cpf_programa"]
-        if not pd.isna(row["protocolo_status_programa"]):
-            attrs["protocolo_status"] = row["protocolo_status_programa"]
-        updates.append({"attributes": attrs})
-
-    # 4. Enviar
-    batch_size = 100
-    total_updated = 0
-
-    for i in range(0, len(updates), batch_size):
-        batch = updates[i : i + batch_size]
-        payload = {
-            "f": "json",
-            "token": token,
-            "updates": json.dumps(batch),
-        }
-        try:
-            response = requests.post(edits_url, data=payload, timeout=120)
-            response.raise_for_status()
-            result = response.json()
-            update_results = result.get("updateResults", [])
-            total_updated += sum(1 for r_ in update_results if r_.get("success"))
-        except Exception as e:
-            logger.error(f"Erro no lote {i}: {e}")
-
-    logger.info(f"Total atualizados: {total_updated}")
-    return total_updated
