@@ -397,7 +397,9 @@ acolhimentos_por_unidade as (
     select
         p.id_usuario,
         h.id_unidade,
-        array_agg(h order by h.data_entrada, h.id_ciclo) as registros,
+        any_value(p.id_familia) as id_familia,
+        any_value(p.flag_uso_substancias_psicoativas) as flag_uso_substancias_psicoativas,
+        any_value(p.drogas) as drogas,
         array_agg(
             h order by
                 if(h.data_saida is null, 0, 1), h.data_entrada desc nulls last,
@@ -512,7 +514,7 @@ select
             from unnest(p.deficiencia) as item1 with offset as posicao
             order by posicao
         ) as deficiencia,
-        coalesce(cast(p.grau_dependencia as string), '') as grau_dependencia,
+        coalesce({{ map_grau_dependencia('p.grau_dependencia') }}, '') as grau_dependencia,
 
         {{ pu_flag_sim_nao("coalesce(cast(p.flag_situacao_rua as string), '')") }} as flag_situacao_rua,
         coalesce(cast(p.origem_demanda as string), '') as origem_demanda,
@@ -748,7 +750,9 @@ select
         perfil_alta.ultimo_ciclo.data_saida,
         perfil_alta.ultimo_ciclo.motivo_saida,
         perfil_alta.ultimo_ciclo.tempo_permanencia_dias,
-        coalesce(perfil_alta.registros, []) as registros
+        perfil_alta.id_familia,
+        perfil_alta.flag_uso_substancias_psicoativas as flag_droga,
+        coalesce(perfil_alta.drogas, []) as drogas
     ) as alta_complexidade
 from {{ ref('dim_usuarios') }} as p
 left join unidades_por_usuario as vinculo on cast(p.id_usuario as string) = vinculo.id_usuario

@@ -1,7 +1,9 @@
 -- Camada Intermediate: Entidade Usuários (core)
 -- Grão: 1 linha por usuário (id_usuario / seqpac).
--- Absorve os 4 raws de cadastro (raw_usuarios, raw_usuarios_detalhes,
--- raw_usuarios_saude_mental, raw_origens) e os 4 agregados ephemeral
+-- Absorve os raws de cadastro (raw_usuarios, raw_usuarios_detalhes,
+-- raw_usuarios_saude_mental, raw_origens, raw_usuarios_informacoes_medicas),
+-- o catálogo de drogas vinculadas aos usuários (raw_usuarios_drogas) e os 4
+-- agregados ephemeral
 -- (int_usuarios_violacoes, int_deficiencias_agregadas, int_beneficios_agregados,
 -- int_usuarios_projetos_sociais). Concentra a lógica de negócio (JOINs,
 -- arrays via STRUCT e mapeamentos map_coluna_*).
@@ -38,6 +40,42 @@ beneficios as (
 
 projetos as (
     select * from {{ ref('int_usuarios_projetos_sociais') }}
+),
+
+drogas_por_usuario as (
+    select
+        id_usuario,
+        array_agg(struct(descricao, categoria) order by descricao, categoria) as drogas
+    from (
+        select
+            id_usuario,
+            trim(descricao_droga) as descricao,
+            coalesce(nullif(trim(categoria_droga), ''), 'Não informado') as categoria
+        from {{ ref('raw_usuarios_drogas') }}
+        group by id_usuario, descricao, categoria
+    ) as itens
+    where descricao != ''
+    group by id_usuario
+),
+
+informacoes_medicas as (
+    select
+        m.id_usuario,
+        case upper(trim(cast(m.flag_uso_substancias_psicoativas as string)))
+            when 'S' then 'Sim'
+            when 'N' then 'Não'
+        end as flag_uso_substancias_psicoativas
+    from {{ ref('raw_usuarios_informacoes_medicas') }} as m
+    where m.id_usuario is not null
+    qualify row_number() over (
+        partition by m.id_usuario
+        order by
+            m.data_cadastro desc nulls last,
+            m.data_informacao_comorbidades desc nulls last,
+            m.id_unidade_cadastro desc nulls last,
+            m.flag_uso_substancias_psicoativas desc nulls last,
+            m.flag_possui_comorbidade desc nulls last
+    ) = 1
 ),
 
 atividades_trabalho as (
@@ -134,4 +172,11 @@ final as (
     where upper(trim(base.nome)) not like "TESTE%"
 )
 
-select *, {{ idade_faixa("case when safe_cast(data_nascimento as date) <= current_date('America/Sao_Paulo') then " ~ calc_idade('safe_cast(data_nascimento as date)', "current_date('America/Sao_Paulo')") ~ " end") }} as idade_faixa from final
+select
+    final.*,
+    {{ idade_faixa("case when safe_cast(data_nascimento as date) <= current_date('America/Sao_Paulo') then " ~ calc_idade('safe_cast(data_nascimento as date)', "current_date('America/Sao_Paulo')") ~ " end") }} as idade_faixa,
+    coalesce(drogas_por_usuario.drogas, []) as drogas,
+    informacoes_medicas.flag_uso_substancias_psicoativas
+from final
+left join drogas_por_usuario on final.id_usuario = drogas_por_usuario.id_usuario
+left join informacoes_medicas on final.id_usuario = informacoes_medicas.id_usuario
