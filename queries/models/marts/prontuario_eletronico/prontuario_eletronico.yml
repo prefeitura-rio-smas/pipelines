@@ -38,31 +38,8 @@ models:
           centro_pop.data_hora_resposta_desligamento_pai: DATETIME
           centro_pop.data_hora_registro_desligamento_pai: DATETIME
           centro_pop.data_desligamento_pai: DATE
-          creas.mse_data_ocorrencia: DATE
-          creas.mse_data_registro: DATETIME
-          creas.mse_id_unidade: INT64
-          creas.mse_retorno_data_ocorrencia: DATE
-          creas.mse_retorno_data_registro: DATETIME
-          creas.mse_retorno_id_unidade: INT64
-          creas.peti_data_ocorrencia: DATE
-          creas.peti_data_registro: DATETIME
-          creas.peti_id_unidade: INT64
-          creas.scfv_data_ocorrencia: DATE
-          creas.scfv_data_registro: DATETIME
-          creas.scfv_id_unidade: INT64
-          creas.peti_desligamento_data_ocorrencia: DATE
-          creas.peti_desligamento_data_registro: DATETIME
-          creas.peti_desligamento_id_unidade: INT64
-          creas.passo_a_passo_ultima_data: DATE
-          creas.paefi_id_unidade: INT64
           creas.paefi_data_inclusao: DATE
           creas.paefi_data_desligamento: DATE
-          creas.paefi_retorno_data_ocorrencia: DATE
-          creas.paefi_retorno_data_registro: DATETIME
-          creas.paefi_retorno_id_unidade: INT64
-          creas.penas_alternativas_data_ocorrencia: DATE
-          creas.penas_alternativas_data_registro: DATETIME
-          creas.penas_alternativas_id_unidade: INT64
           alta_complexidade.id_ciclo: INT64
           alta_complexidade.id_unidade: INT64
           alta_complexidade.data_entrada: DATE
