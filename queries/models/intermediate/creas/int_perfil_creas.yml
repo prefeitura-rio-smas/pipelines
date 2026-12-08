@@ -1,13 +1,13 @@
 version: 2
 models:
   - name: int_perfil_creas
-    description: Histórico de formulários e participações CREAS por cidadão, com perfis calculados dentro de cada unidade.
+    description: Histórico de formulários CREAS e serviço PAEFI por cidadão, com perfis consolidados por unidade.
     columns:
       - name: id_usuario
         data_tests:
           - not_null
           - unique
       - name: perfil_geral
-        description: Histórico do cidadão com formulários CREAS e participações no Passo a Passo.
+        description: Histórico do cidadão com formulários CREAS.
       - name: registros
-        description: Últimas respostas e participações na própria unidade. Unidade nula preserva registros sem unidade identificada.
+        description: Respostas consolidadas dos formulários CREAS e serviço PAEFI na própria unidade. Unidade nula preserva registros sem unidade identificada.
