@@ -1,0 +1,118 @@
+version: 2
+
+unit_tests:
+  - name: retorno_paefi_respeita_o_episodio_selecionado
+    model: int_perfil_creas
+    given:
+      - input: ref('dim_usuarios')
+        format: sql
+        rows: |
+          select id_usuario
+          from unnest(generate_array(1, 7)) as id_usuario
+      - input: ref('int_familias')
+        format: sql
+        rows: |
+          select
+              id_usuario + 100 as id_familia,
+              [struct(id_usuario, date '2025-12-01' as data_entrada, true as is_atual)] as membros
+          from unnest([1, 2, 3, 4, 5, 7]) as id_usuario
+      - input: ref('int_servicos_agregados')
+        format: sql
+        rows: |
+          select
+              id_usuario + 100 as id_familia,
+              [struct(
+                  'PAEFI' as nome_servico_socioassistencial,
+                  if(id_usuario = 5, null, 10) as id_unidade,
+                  date '2026-01-10' as data_cadastro,
+                  if(id_usuario = 4, null, date '2026-02-10') as data_cancelamento
+              )] as servicos_historico
+          from unnest([1, 2, 3, 4, 5, 7]) as id_usuario
+      - input: ref('int_formularios')
+        format: sql
+        rows: |
+          select
+              id_usuario,
+              if(id_usuario = 5, null, 10) as id_unidade,
+              id_familia,
+              posicao + 1 as id_evolucao,
+              concat('u:', cast(posicao + 1 as string)) as id_evolucao_modulo,
+              datetime(data_evolucao) as data_evolucao,
+              coalesce(data_informada, data_evolucao) as data_ocorrencia,
+              if(data_informada is null, 'fonte', 'formulario') as origem_data_ocorrencia,
+              'CREAS - PAEFI - RETORNO - Plano de Acompanhamento Familiar' as titulo_formulario,
+              [struct('Motivos do desligamento' as label, motivo as valor)] as campos
+          from unnest([
+              struct(1 as id_usuario, 101 as id_familia, date '2026-01-20' as data_informada,
+                  date '2026-01-21' as data_evolucao, 'motivo da família' as motivo),
+              (1, 201, date '2026-02-01', date '2026-02-02', 'outra família'),
+              (2, null, date '2026-02-10', date '2026-02-11', 'na data do fim'),
+              (2, null, date '2026-03-01', date '2026-03-02', 'fora do episódio'),
+              (3, 103, null, date '2026-02-11', 'lançamento tardio'),
+              (4, 104, date '2026-01-09', date '2026-01-09', 'antes da inclusão'),
+              (4, 104, date '2026-01-10', date '2026-01-10', 'na data da inclusão'),
+              (5, null, date '2026-02-10', date '2026-02-11', 'unidade nula'),
+              (6, 106, date '2026-02-10', date '2026-02-11', 'só formulário'),
+              (7, 207, date '2026-02-10', date '2026-02-11', 'nenhum elegível')
+          ]) with offset as posicao
+    expect:
+      format: sql
+      rows: |
+        with historico as (
+            select id_usuario, array_agg(struct(
+                if(id_usuario = 5, null, 10) as id_unidade,
+                id_familia,
+                posicao + 1 as id_evolucao,
+                concat('u:', cast(posicao + 1 as string)) as id_evolucao_modulo,
+                datetime(data_evolucao) as data_evolucao,
+                coalesce(data_informada, data_evolucao) as data_ocorrencia,
+                if(data_informada is null, 'fonte', 'formulario') as origem_data_ocorrencia,
+                'CREAS - PAEFI - RETORNO - Plano de Acompanhamento Familiar' as titulo_formulario,
+                [struct('Motivos do desligamento' as label, motivo as valor)] as campos
+            ) order by data_evolucao, posicao) as formularios
+            from unnest([
+                struct(1 as id_usuario, 101 as id_familia, date '2026-01-20' as data_informada,
+                    date '2026-01-21' as data_evolucao, 'motivo da família' as motivo),
+                (1, 201, date '2026-02-01', date '2026-02-02', 'outra família'),
+                (2, null, date '2026-02-10', date '2026-02-11', 'na data do fim'),
+                (2, null, date '2026-03-01', date '2026-03-02', 'fora do episódio'),
+                (3, 103, null, date '2026-02-11', 'lançamento tardio'),
+                (4, 104, date '2026-01-09', date '2026-01-09', 'antes da inclusão'),
+                (4, 104, date '2026-01-10', date '2026-01-10', 'na data da inclusão'),
+                (5, null, date '2026-02-10', date '2026-02-11', 'unidade nula'),
+                (6, 106, date '2026-02-10', date '2026-02-11', 'só formulário'),
+                (7, 207, date '2026-02-10', date '2026-02-11', 'nenhum elegível')
+            ]) with offset as posicao
+            group by id_usuario
+        )
+        select
+            cast(id_usuario as string) as id_usuario,
+            [struct(
+                if(id_usuario = 5, null, 10) as id_unidade,
+                struct(
+                    cast(null as string) as mse_data_inclusao,
+                    cast(null as string) as mse_medida_aplicada,
+                    cast(null as string) as mse_status,
+                    cast(null as string) as mse_tipo_ato_infracional,
+                    cast(null as string) as mse_adolescente_em_reinfracao,
+                    cast(null as string) as mse_data_desligamento,
+                    cast(null as string) as mse_motivo_desligamento,
+                    cast(null as string) as peti_data_inclusao,
+                    cast(null as string) as peti_data_desligamento,
+                    if(id_usuario = 6, null, date '2026-01-10') as paefi_data_inclusao,
+                    if(id_usuario in (4, 6), null, date '2026-02-10') as paefi_data_desligamento,
+                    motivo as paefi_motivo_desligamento,
+                    cast(null as string) as penas_alternativas_data_inicio,
+                    cast(null as string) as penas_alternativas_data_desligamento
+                ) as creas
+            )] as registros,
+            struct(id_usuario, formularios as historico) as perfil_geral
+        from unnest([
+            struct(1 as id_usuario, 'motivo da família' as motivo),
+            (2, 'na data do fim'),
+            (3, 'lançamento tardio'),
+            (4, 'na data da inclusão'),
+            (5, 'unidade nula'),
+            (6, 'só formulário'),
+            (7, null)
+        ]) inner join historico using (id_usuario)

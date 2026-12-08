@@ -9,7 +9,9 @@ formularios as (
         f.id_evolucao,
         f.id_evolucao_modulo,
         f.data_ocorrencia,
+        f.origem_data_ocorrencia,
         f.data_evolucao,
+        f.id_familia,
         f.titulo_formulario,
         f.campos,
         (select as struct f.* except (id_usuario)) as registro
@@ -26,14 +28,12 @@ formularios as (
         )
 ),
 
--- 2. Último formulário de cada tipo por (cidadão, unidade) e pivot das 12 respostas
+-- 2. Último formulário de cada tipo por cidadão e unidade para as respostas MSE e PETI
 ultimos_formularios as (
     select
         id_usuario,
         id_unidade,
         titulo_formulario,
-        data_ocorrencia,
-        data_evolucao,
         campos
     from formularios
     qualify row_number() over (
@@ -51,8 +51,6 @@ campos_unicos as (
         f.id_usuario,
         f.id_unidade,
         f.titulo_formulario,
-        f.data_ocorrencia,
-        f.data_evolucao,
         lower(trim(c.label)) as rotulo,
         nullif(trim(c.valor), '') as valor
     from ultimos_formularios as f
@@ -71,15 +69,7 @@ respostas as (
         string_agg(if(titulo_formulario = 'CREAS - MSE - RETORNO' and rotulo = 'data do desligamento', valor, null), ', ' order by valor) as mse_data_desligamento,
         string_agg(if(titulo_formulario = 'CREAS - MSE - RETORNO' and rotulo = 'motivo do desligamento', valor, null), ', ' order by valor) as mse_motivo_desligamento,
         string_agg(if(titulo_formulario = 'CREAS - Adolescente em trabalho não regulamentado e PETI - Programa de Erradicação do Trabalho Infantil' and rotulo = 'data da inclusão no peti', valor, null), ', ' order by valor) as peti_data_inclusao,
-        string_agg(if(titulo_formulario = 'CREAS - PETI - DESLIGAMENTO - Programa de Erradicação do Trabalho Infantil' and rotulo = 'data do desligamento do peti', valor, null), ', ' order by valor) as peti_data_desligamento,
-        string_agg(if(titulo_formulario = 'CREAS - PAEFI - RETORNO - Plano de Acompanhamento Familiar' and rotulo = 'motivos do desligamento', valor, null), ', ' order by valor) as paefi_motivo_desligamento,
-        max(
-            if(
-                titulo_formulario = 'CREAS - PAEFI - RETORNO - Plano de Acompanhamento Familiar',
-                coalesce(data_ocorrencia, safe_cast(data_evolucao as date)),
-                null
-            )
-        ) as paefi_retorno_data_referencia
+        string_agg(if(titulo_formulario = 'CREAS - PETI - DESLIGAMENTO - Programa de Erradicação do Trabalho Infantil' and rotulo = 'data do desligamento do peti', valor, null), ', ' order by valor) as peti_data_desligamento
     from campos_unicos
     group by id_usuario, id_unidade
 ),
@@ -142,6 +132,7 @@ paefi as (
     select
         m.id_usuario,
         h.id_unidade,
+        f.id_familia,
         safe_cast(h.data_cadastro as date) as paefi_data_inclusao,
         safe_cast(h.data_cancelamento as date) as paefi_data_desligamento
     from {{ ref('int_familias') }} as f
@@ -169,6 +160,35 @@ paefi as (
     ) = 1
 ),
 
+-- O retorno deve ser elegível para o episódio antes de entrar no desempate.
+paefi_retorno as (
+    select
+        f.id_usuario,
+        f.id_unidade,
+        (
+            select string_agg(distinct nullif(trim(c.valor), ''), ', ' order by nullif(trim(c.valor), ''))
+            from unnest(f.campos) as c
+            where lower(trim(c.label)) = 'motivos do desligamento'
+        ) as motivo_desligamento
+    from formularios as f
+    left join paefi as p
+        on f.id_usuario = p.id_usuario and f.id_unidade is not distinct from p.id_unidade
+    where
+        f.titulo_formulario = 'CREAS - PAEFI - RETORNO - Plano de Acompanhamento Familiar'
+        and (p.id_usuario is null or f.id_familia is null or f.id_familia = p.id_familia)
+        and coalesce(coalesce(f.data_ocorrencia, safe_cast(f.data_evolucao as date)) >= p.paefi_data_inclusao, true)
+        -- A evolução sem data informada pode ser lançada depois do desligamento.
+        and coalesce(f.origem_data_ocorrencia != 'formulario' or f.data_ocorrencia <= p.paefi_data_desligamento, true)
+    qualify row_number() over (
+        partition by f.id_usuario, f.id_unidade
+        order by
+            f.data_ocorrencia desc nulls last,
+            f.data_evolucao desc nulls last,
+            f.id_evolucao desc nulls last,
+            f.id_evolucao_modulo desc
+    ) = 1
+),
+
 -- 4. Perfil consolidado por (cidadão, unidade) e agregação final por cidadão
 perfil_por_unidade as (
     select
@@ -186,13 +206,7 @@ perfil_por_unidade as (
             r.peti_data_desligamento,
             p.paefi_data_inclusao,
             p.paefi_data_desligamento,
-            if(
-                p.paefi_data_inclusao is null
-                or r.paefi_retorno_data_referencia is null
-                or r.paefi_retorno_data_referencia >= p.paefi_data_inclusao,
-                r.paefi_motivo_desligamento,
-                null
-            ) as paefi_motivo_desligamento,
+            retorno.motivo_desligamento as paefi_motivo_desligamento,
             pa.penas_alternativas_data_inicio,
             if(
                 pa.inicio_data_informada is null
@@ -203,6 +217,8 @@ perfil_por_unidade as (
             ) as penas_alternativas_data_desligamento
         ) as creas
     from respostas as r
+    left join paefi_retorno as retorno
+        on r.id_usuario = retorno.id_usuario and r.id_unidade is not distinct from retorno.id_unidade
     left join penas_alternativas as pa
         on
             r.id_usuario = pa.id_usuario
