@@ -68,6 +68,23 @@
     {{ campos_saude_rua_desligamento_participacao_centro_pop(origem) }}
 {% endmacro %}
 
+{% macro campos_perfil_creas(origem) %}
+{{ origem }}.mse_data_inclusao,
+{{ origem }}.mse_medida_aplicada,
+{{ origem }}.mse_status,
+{{ origem }}.mse_tipo_ato_infracional,
+{{ origem }}.mse_adolescente_em_reinfracao,
+{{ origem }}.mse_data_desligamento,
+{{ origem }}.mse_motivo_desligamento,
+{{ origem }}.peti_data_inclusao,
+{{ origem }}.peti_data_desligamento,
+{{ origem }}.paefi_data_inclusao,
+{{ origem }}.paefi_data_desligamento,
+{{ origem }}.paefi_motivo_desligamento,
+{{ origem }}.penas_alternativas_data_inicio,
+{{ origem }}.penas_alternativas_data_desligamento
+{% endmacro %}
+
 {% macro campos_historico_centro_pop(origem) %}
 {{ origem }}.mes_referencia,
 {{ origem }}.id_unidade,
