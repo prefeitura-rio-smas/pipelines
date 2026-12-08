@@ -387,7 +387,7 @@ creas_por_unidade as (
             select as struct
                 p.id_unidade,
                 em.nome_unidade,
-                {{ campos_perfil_creas('p.creas') }}
+                p.creas.*
         )] as registros
     from perfis_creas as p
     left join {{ ref('int_filtro_email_unidades') }} as em on p.id_unidade = em.id_unidade
@@ -738,9 +738,10 @@ select
             coalesce(cast(ultimo_cp.data_ultimo_atend_tecnico_informada as string), '') as data_ultimo_atend_tecnico_informada
         )]) as cp
     ) as centro_pop,
-    struct(
-        {{ campos_perfil_creas('cr_reg.creas') | trim | indent(8) }},
-        coalesce(cr_reg.registros, []) as registros
+    (
+        select as struct
+            cr_reg.creas.*,
+            coalesce(cr_reg.registros, []) as registros
     ) as creas,
     struct(
         perfil_alta.ultimo_ciclo.id_ciclo,
