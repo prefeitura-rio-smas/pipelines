@@ -109,6 +109,10 @@ models:
         description: "Array estruturado de deficiências do usuário (código + descrição)."
       - name: beneficio
         description: "Array estruturado de benefícios recebidos pelo usuário (código + descrição)."
+      - name: drogas
+        description: "ARRAY<STRUCT<descricao STRING, categoria STRING>> das substâncias declaradas, conforme int_usuarios. Categoria ausente aparece como Não informado; [] sem itens com descrição."
+      - name: flag_uso_substancias_psicoativas
+        description: "Indicador cadastral de uso prejudicial de álcool ou drogas (gh_pac_info_med.inddrogas), conforme int_usuarios: Sim para S, Não para N, NULL quando ausente ou fora do domínio."
       - name: id_unidade_referencia
         description: "Unidade de referência do usuário (raw_usuarios.sequsref)."
       - name: id_login_cadastro

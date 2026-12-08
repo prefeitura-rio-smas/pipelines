@@ -16,7 +16,9 @@ familias as (
 
 select
     {{ dbt_utils.generate_surrogate_key(['u.id_usuario']) }} as id_usuario_sk,
-    u.*,  -- noqa: AM04
-    f.id_familia
+    u.* except (drogas, flag_uso_substancias_psicoativas),  -- noqa: AM04
+    f.id_familia,
+    u.drogas,
+    u.flag_uso_substancias_psicoativas
 from usuarios as u
 left join familias as f on u.id_usuario = f.id_usuario

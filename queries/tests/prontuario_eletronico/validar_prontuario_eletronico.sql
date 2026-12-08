@@ -8,9 +8,9 @@
 ] %}
 
 with
--- 1. Isolamento de unidades nas listas aninhadas da mart
+-- 1. Isolamento de unidades nas listas aninhadas e no ciclo selecionado
 inconsistencias_unidades as (
-    {% for lista in ['projetos_sociais', 'atendimentos.registros', 'evolucoes.registros', 'centro_pop.registros', 'centro_pop.historico_mensal', 'creas.registros', 'alta_complexidade.registros'] %}
+    {% for lista in ['projetos_sociais', 'atendimentos.registros', 'evolucoes.registros', 'centro_pop.registros', 'centro_pop.historico_mensal', 'creas.registros'] %}
         select
             'unidade_inconsistente_{{ lista }}' as tipo_validacao,
             cast(p.usuario.id_usuario as string) as identificador,
@@ -20,8 +20,19 @@ inconsistencias_unidades as (
             ) as motivo
         from {{ ref('prontuario_eletronico') }} as p, unnest(p.{{ lista }}) as r
         where p.id_unidade != coalesce(cast(r.id_unidade as string), '')
-        {% if not loop.last %}union all{% endif %}
+        union all
     {% endfor %}
+    select
+        'unidade_inconsistente_alta_complexidade' as tipo_validacao,
+        p.id_usuario_unidade as identificador,
+        concat(
+            'id_unidade_linha=', p.id_unidade,
+            ' vs id_unidade_ciclo=', coalesce(cast(p.alta_complexidade.id_unidade as string), '')
+        ) as motivo
+    from {{ ref('prontuario_eletronico') }} as p
+    where
+        p.alta_complexidade.id_ciclo is not null
+        and p.id_unidade != coalesce(cast(p.alta_complexidade.id_unidade as string), '')
 ),
 
 -- 2. Coerência de contadores e arrays no histórico mensal Centro POP
@@ -221,6 +232,39 @@ falhas_servicos as (
     where
         array_length(servicos) != if(id_unidade = 20, 1, 0)
         or (id_unidade = 20 and servicos[safe_offset(0)].nome_servico is distinct from 'Serviço B')
+),
+
+-- 6. Traduções obrigatórias de Alta Complexidade e grau de dependência
+inconsistencias_traducoes_alta as (
+    select
+        'grau_dependencia_sem_traducao' as tipo_validacao,
+        p.id_usuario_unidade as identificador,
+        concat('grau_dependencia=', p.usuario.grau_dependencia) as motivo
+    from {{ ref('prontuario_eletronico') }} as p
+    where p.usuario.grau_dependencia in ('1', '2', '3')
+    union all
+    select
+        'motivo_saida_sem_traducao' as tipo_validacao,
+        p.id_usuario_unidade as identificador,
+        concat('motivo_saida=', p.alta_complexidade.motivo_saida) as motivo
+    from {{ ref('prontuario_eletronico') }} as p
+    where length(trim(coalesce(p.alta_complexidade.motivo_saida, ''))) = 1
+    union all
+    select
+        'motivo_saida_registro_sem_traducao' as tipo_validacao,
+        concat(cast(p.id_usuario as string), ':', cast(r.id_ciclo as string)) as identificador,
+        concat('motivo_saida=', r.motivo_saida) as motivo
+    from {{ ref('alta_complexidade') }} as p, unnest(p.registros) as r
+    where length(trim(coalesce(r.motivo_saida, ''))) = 1
+    union all
+    select
+        'flag_droga_fora_do_dominio' as tipo_validacao,
+        p.id_usuario_unidade as identificador,
+        concat('flag_droga=', p.alta_complexidade.flag_droga) as motivo
+    from {{ ref('prontuario_eletronico') }} as p
+    where
+        p.alta_complexidade.flag_droga is not null
+        and p.alta_complexidade.flag_droga not in ('Sim', 'Não')
 )
 
 select
@@ -252,3 +296,9 @@ select
     identificador,
     motivo
 from falhas_servicos
+union all
+select
+    tipo_validacao,
+    identificador,
+    motivo
+from inconsistencias_traducoes_alta

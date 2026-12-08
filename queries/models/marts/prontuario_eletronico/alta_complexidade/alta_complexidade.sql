@@ -2,9 +2,13 @@
 with historico as (
     select
         a.id_usuario,
+        any_value(u_pac.id_familia) as id_familia,
+        any_value(u_pac.flag_uso_substancias_psicoativas) as flag_uso_substancias_psicoativas,
+        any_value(u_pac.drogas) as drogas,
         array_agg(struct(
             a.id_ciclo, a.id_unidade, u.nome_unidade,
-            a.data_entrada, a.data_saida, a.motivo_saida,
+            a.data_entrada, a.data_saida,
+            {{ map_coluna_motivo_desligamento('a.motivo_saida') }} as motivo_saida,
             case
                 when
                     a.data_entrada is not null
@@ -34,7 +38,10 @@ registros as (
 
 select
     p.id_usuario,
+    p.id_familia,
+    p.flag_uso_substancias_psicoativas,
     p.historico,
+    p.drogas,
     coalesce(r.registros, []) as registros,
     array(
         select as struct ciclo.*
