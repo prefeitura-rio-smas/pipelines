@@ -33,6 +33,7 @@ ultimos_formularios as (
         id_unidade,
         titulo_formulario,
         data_ocorrencia,
+        data_evolucao,
         campos
     from formularios
     qualify row_number() over (
@@ -51,6 +52,7 @@ campos_unicos as (
         f.id_unidade,
         f.titulo_formulario,
         f.data_ocorrencia,
+        f.data_evolucao,
         lower(trim(c.label)) as rotulo,
         nullif(trim(c.valor), '') as valor
     from ultimos_formularios as f
@@ -71,10 +73,65 @@ respostas as (
         string_agg(if(titulo_formulario = 'CREAS - Adolescente em trabalho não regulamentado e PETI - Programa de Erradicação do Trabalho Infantil' and rotulo = 'data da inclusão no peti', valor, null), ', ' order by valor) as peti_data_inclusao,
         string_agg(if(titulo_formulario = 'CREAS - PETI - DESLIGAMENTO - Programa de Erradicação do Trabalho Infantil' and rotulo = 'data do desligamento do peti', valor, null), ', ' order by valor) as peti_data_desligamento,
         string_agg(if(titulo_formulario = 'CREAS - PAEFI - RETORNO - Plano de Acompanhamento Familiar' and rotulo = 'motivos do desligamento', valor, null), ', ' order by valor) as paefi_motivo_desligamento,
-        max(if(titulo_formulario = 'CREAS - PAEFI - RETORNO - Plano de Acompanhamento Familiar', data_ocorrencia, null)) as paefi_retorno_data_ocorrencia,
-        string_agg(if(titulo_formulario = 'CREAS - Penas e Medidas Alternativas' and rotulo = 'data de início da prestação de serviços', valor, null), ', ' order by valor) as penas_alternativas_data_inicio,
-        string_agg(if(titulo_formulario = 'CREAS - Penas e Medidas Alternativas' and rotulo = 'data do desligamento', valor, null), ', ' order by valor) as penas_alternativas_data_desligamento
+        max(
+            if(
+                titulo_formulario = 'CREAS - PAEFI - RETORNO - Plano de Acompanhamento Familiar',
+                coalesce(data_ocorrencia, safe_cast(data_evolucao as date)),
+                null
+            )
+        ) as paefi_retorno_data_referencia
     from campos_unicos
+    group by id_usuario, id_unidade
+),
+
+-- 2b. Penas e Medidas Alternativas: resolve início e desligamento por último preenchimento
+-- para evitar perda quando o desligamento é lançado em evolução posterior sem repetir a data de início.
+penas_alternativas_ultimos as (
+    select
+        f.id_usuario,
+        f.id_unidade,
+        f.data_evolucao,
+        f.data_ocorrencia,
+        f.id_evolucao,
+        f.id_evolucao_modulo,
+        lower(trim(c.label)) as rotulo,
+        string_agg(distinct nullif(trim(c.valor), ''), ', ' order by nullif(trim(c.valor), '')) as valor
+    from formularios as f
+    cross join unnest(f.campos) as c
+    where
+        f.titulo_formulario = 'CREAS - Penas e Medidas Alternativas'
+        and lower(trim(c.label)) in (
+            'data de início da prestação de serviços',
+            'data do desligamento'
+        )
+        and nullif(trim(c.valor), '') is not null
+    group by
+        f.id_usuario,
+        f.id_unidade,
+        rotulo,
+        f.data_evolucao,
+        f.data_ocorrencia,
+        f.id_evolucao,
+        f.id_evolucao_modulo
+    qualify row_number() over (
+        partition by f.id_usuario, f.id_unidade, rotulo
+        order by
+            f.data_evolucao desc nulls last,
+            f.data_ocorrencia desc nulls last,
+            f.id_evolucao desc nulls last,
+            f.id_evolucao_modulo desc
+    ) = 1
+),
+
+penas_alternativas as (
+    select
+        id_usuario,
+        id_unidade,
+        max(if(rotulo = 'data de início da prestação de serviços', valor, null)) as penas_alternativas_data_inicio,
+        max(if(rotulo = 'data de início da prestação de serviços', data_evolucao, null)) as inicio_data_evolucao,
+        max(if(rotulo = 'data do desligamento', valor, null)) as penas_alternativas_data_desligamento,
+        max(if(rotulo = 'data do desligamento', data_evolucao, null)) as desligamento_data_evolucao
+    from penas_alternativas_ultimos
     group by id_usuario, id_unidade
 ),
 
@@ -121,14 +178,25 @@ perfil_por_unidade as (
             p.paefi_data_desligamento,
             if(
                 p.paefi_data_inclusao is null
-                or r.paefi_retorno_data_ocorrencia >= p.paefi_data_inclusao,
+                or r.paefi_retorno_data_referencia is null
+                or r.paefi_retorno_data_referencia >= p.paefi_data_inclusao,
                 r.paefi_motivo_desligamento,
                 null
             ) as paefi_motivo_desligamento,
-            r.penas_alternativas_data_inicio,
-            r.penas_alternativas_data_desligamento
+            pa.penas_alternativas_data_inicio,
+            if(
+                pa.inicio_data_evolucao is null
+                or pa.desligamento_data_evolucao is null
+                or pa.desligamento_data_evolucao >= pa.inicio_data_evolucao,
+                pa.penas_alternativas_data_desligamento,
+                null
+            ) as penas_alternativas_data_desligamento
         ) as creas
     from respostas as r
+    left join penas_alternativas as pa
+        on
+            r.id_usuario = pa.id_usuario
+            and coalesce(r.id_unidade, -1) = coalesce(pa.id_unidade, -1)
     full outer join paefi as p
         on
             r.id_usuario = p.id_usuario
