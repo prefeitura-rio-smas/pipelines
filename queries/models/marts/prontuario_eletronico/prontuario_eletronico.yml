@@ -26,7 +26,7 @@ models:
     config:
       meta:
         granularidade: [id_usuario, id_unidade]
-        contrato: por_assunto_v17_usuario_unidade
+        contrato: por_assunto_v18_usuario_unidade
         campos_raiz: [id_usuario_unidade, id_usuario, id_unidade, nome_unidade, email_filtro, usuario, familias, projetos_sociais, atendimentos, evolucoes, centro_pop, creas, alta_complexidade]
         execucao: modelo_dbt
         publicacao: desenvolvimento

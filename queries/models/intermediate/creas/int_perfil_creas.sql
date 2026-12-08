@@ -86,6 +86,7 @@ respostas as (
 
 -- 2b. Penas e Medidas Alternativas: resolve início e desligamento por último preenchimento
 -- para evitar perda quando o desligamento é lançado em evolução posterior sem repetir a data de início.
+-- A sequência é validada pelas datas informadas nos formulários, não pela data de registro da evolução.
 penas_alternativas_ultimos as (
     select
         f.id_usuario,
@@ -95,7 +96,8 @@ penas_alternativas_ultimos as (
         f.id_evolucao,
         f.id_evolucao_modulo,
         lower(trim(c.label)) as rotulo,
-        string_agg(distinct nullif(trim(c.valor), ''), ', ' order by nullif(trim(c.valor), '')) as valor
+        string_agg(distinct nullif(trim(c.valor), ''), ', ' order by nullif(trim(c.valor), '')) as valor,
+        min({{ data_ocorrencia_parse('c.valor') }}) as data_informada
     from formularios as f
     cross join unnest(f.campos) as c
     where
@@ -128,9 +130,9 @@ penas_alternativas as (
         id_usuario,
         id_unidade,
         max(if(rotulo = 'data de início da prestação de serviços', valor, null)) as penas_alternativas_data_inicio,
-        max(if(rotulo = 'data de início da prestação de serviços', data_evolucao, null)) as inicio_data_evolucao,
+        max(if(rotulo = 'data de início da prestação de serviços', data_informada, null)) as inicio_data_informada,
         max(if(rotulo = 'data do desligamento', valor, null)) as penas_alternativas_data_desligamento,
-        max(if(rotulo = 'data do desligamento', data_evolucao, null)) as desligamento_data_evolucao
+        max(if(rotulo = 'data do desligamento', data_informada, null)) as desligamento_data_informada
     from penas_alternativas_ultimos
     group by id_usuario, id_unidade
 ),
@@ -147,7 +149,15 @@ paefi as (
     inner join {{ ref('dim_usuarios') }} as u on m.id_usuario = u.id_usuario
     inner join {{ ref('int_servicos_agregados') }} as s on f.id_familia = s.id_familia
     cross join unnest(s.servicos_historico) as h
-    where h.nome_servico_socioassistencial = 'PAEFI'
+    where
+        h.nome_servico_socioassistencial = 'PAEFI'
+        -- O episódio só vale para quem estava na família durante ele: descarta episódios
+        -- encerrados antes da entrada do membro (membros aqui são os vínculos sem saída).
+        and (
+            h.data_cancelamento is null
+            or m.data_entrada is null
+            or safe_cast(h.data_cancelamento as date) >= safe_cast(m.data_entrada as date)
+        )
     qualify row_number() over (
         partition by m.id_usuario, h.id_unidade
         order by
@@ -185,9 +195,9 @@ perfil_por_unidade as (
             ) as paefi_motivo_desligamento,
             pa.penas_alternativas_data_inicio,
             if(
-                pa.inicio_data_evolucao is null
-                or pa.desligamento_data_evolucao is null
-                or pa.desligamento_data_evolucao >= pa.inicio_data_evolucao,
+                pa.inicio_data_informada is null
+                or pa.desligamento_data_informada is null
+                or pa.desligamento_data_informada >= pa.inicio_data_informada,
                 pa.penas_alternativas_data_desligamento,
                 null
             ) as penas_alternativas_data_desligamento
