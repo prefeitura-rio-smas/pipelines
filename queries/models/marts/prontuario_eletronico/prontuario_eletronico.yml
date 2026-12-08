@@ -23,51 +23,6 @@ models:
       Base em validação paralela, com atualização explícita em desenvolvimento;
       inclui perfis resumidos de Centro POP, CREAS e alta complexidade; históricos permanecem nas dimensões. Cadastros e
       documentos são o estado atual; cada consumidor define competência e população.
-    config:
-      meta:
-        granularidade: [id_usuario, id_unidade]
-        contrato: por_assunto_v18_usuario_unidade
-        campos_raiz: [id_usuario_unidade, id_usuario, id_unidade, nome_unidade, email_filtro, usuario, familias, projetos_sociais, atendimentos, evolucoes, centro_pop, creas, alta_complexidade]
-        execucao: modelo_dbt
-        publicacao: desenvolvimento
-        valores_ausentes: texto_vazio
-        structs_ausentes: campos_vazios
-        tipos_escalares: STRING
-        excecoes_tipos:
-          centro_pop.data_ocorrencia_desligamento_pai: DATE
-          centro_pop.data_hora_resposta_desligamento_pai: DATETIME
-          centro_pop.data_hora_registro_desligamento_pai: DATETIME
-          centro_pop.data_desligamento_pai: DATE
-          creas.paefi_data_inclusao: DATE
-          creas.paefi_data_desligamento: DATE
-          alta_complexidade.id_ciclo: INT64
-          alta_complexidade.id_unidade: INT64
-          alta_complexidade.id_familia: INT64
-          alta_complexidade.data_entrada: DATE
-          alta_complexidade.data_saida: DATE
-          alta_complexidade.tempo_permanencia_dias: INT64
-          usuario.idade: INT64
-          atendimentos.quantidade: INT64
-          evolucoes.quantidade: INT64
-          atendimentos.quantidade_cras: INT64
-          atendimentos.quantidade_creas: INT64
-          atendimentos.quantidade_centro_pop: INT64
-          atendimentos.quantidade_outros: INT64
-          evolucoes.quantidade_cras: INT64
-          evolucoes.quantidade_creas: INT64
-          evolucoes.quantidade_centro_pop: INT64
-          evolucoes.quantidade_outros: INT64
-        identificadores_permitidos:
-          - id_unidade
-          - atendimentos.registros.id_unidade
-          - evolucoes.registros.id_unidade
-          - id_usuario
-          - id_familia
-          - id_atendimento_modulo
-          - id_evolucao_modulo
-          - atendimentos.registros.profissionais.id_profissional
-          - atendimentos.registros.profissionais.id_familia_referencia
-          - atendimentos.registros.profissionais.id_atendimento_legado
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
