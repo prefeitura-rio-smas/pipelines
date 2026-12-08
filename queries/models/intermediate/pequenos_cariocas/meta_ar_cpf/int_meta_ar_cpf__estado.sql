@@ -48,7 +48,14 @@ hist as (
 final as (
 
     select
-        comp.* except (data_base_cadunico, data_referencia_participante, situacao, data_ingresso, is_sem_cpf),
+        comp.* except (data_base_cadunico, data_referencia_participante, situacao, data_ingresso, is_sem_cpf)
+            replace (
+                coalesce(
+                    nullif(trim(comp.cas), ''),
+                    nullif(trim(layer.cas), ''),
+                    'Não Informado'
+                ) as cas
+            ),
         case when comp.is_sem_cpf then 'ativo' else 'inativo' end as status_monitoramento_cpf,
         coalesce(
             {% if is_incremental() %}hist.data_entrada,{% endif %}

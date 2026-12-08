@@ -103,18 +103,18 @@ select
     m.id_membro_familia,
     regexp_replace(doc.cpf, r'(\d{3})(\d{3})(\d{3})(\d{2})', r'\1.\2.\3-\4') as cpf_cadun,
     coalesce(
-        cas_override.cas,
+        nullif(trim(cas_override.cas), ''),
         case
-            when utl.cas is not null then
+            when nullif(trim(utl.cas), '') is not null then
                 case utl.cas
                     when '01' then '01ª CAS' when '02' then '02ª CAS'
                     when '03' then '03ª CAS' when '04' then '04ª CAS'
                     when '05' then '05ª CAS' when '06' then '06ª CAS'
                     when '07' then '07ª CAS' when '08' then '08ª CAS'
                     when '09' then '09ª CAS' when '10' then '10ª CAS'
-                    else 'Não Informado'
+                    else null
                 end
-            else coalesce(utl_norm.cas, 'Não Informado')
+            else nullif(trim(utl_norm.cas), '')
         end
     ) as cas,
     case when en.condicao_cadastro like '%Desatualizado%' then 'Desatualizado' else 'Atualizado' end as condicao_cadastro_cadun,
