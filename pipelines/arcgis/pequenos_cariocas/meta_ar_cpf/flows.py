@@ -71,9 +71,11 @@ def meta_ar_cpf_iplan_sync():
     Atualiza o estado a partir do iplan/PIC e sincroniza com o ArcGIS.
     Diário em prod.
     Etapas:
-      1. Transform: dbt models (composição, estado, delta, create/updates)
-      2. Write-back: create + updates no ArcGIS
+      1. Extract: ArcGIS → BQ (arcgis_raw.meta_ar_cpf_raw), baseline do diff
+      2. Transform: dbt models (composição, estado, delta, create/updates)
+      3. Write-back: create + updates no ArcGIS
     """
+    flow_extract_meta_ar_cpf()
     flow_transform_meta_ar_cpf()
     flow_feedback_meta_ar_cpf()
 
