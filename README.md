@@ -1,101 +1,57 @@
-# 🚀 Onboarding: Projetos de Dados (dbt + Prefect)
+# 🚀 Pipelines SMAS — dbt + Prefect
 
-Bem-vindo! Este guia vai te ajudar a configurar seu ambiente de desenvolvimento para rodar as pipelines e modelos dbt do projeto **rj-smas**.
+> Modelagem de dados da **SMAS** com **dbt** (medallion) e orquestração via **Prefect**.
 
-## ⚡ Opção rápida: GitHub Codespaces
+## 🧑‍💻 Ambiente de desenvolvimento
 
-Abra o repositório no GitHub em **Code → Codespaces**: o ambiente é configurado automaticamente (uv sync + dbt deps). O único passo manual é autenticar:
+O acesso é pelo **Coder** em [coder.rj-smas.org](https://coder.rj-smas.org). Para liberar sua área, fale com a **Equipe de Dados SMAS**.
 
-```bash
-gcloud auth application-default login
-```
+## 🛠️ Setup local
 
-Valide com `dbt debug --project-dir queries --profiles-dir queries` — deve retornar **"All checks passed!"**.
-
----
-
-*O restante deste guia descreve o fluxo manual (instalação local de uv, gcloud e configuração do editor).*
-
-## 🛠️ 1. Configuração do Ambiente (Modo Simples com `uv`)
-
-Para garantir que todos usem as mesmas versões de Python e dbt sem conflitos, usamos o **[uv](https://docs.astral.sh/uv/)**. 
-
-### Passo A: Instalar o `uv`
-Se você ainda não tem o `uv`, execute este comando no seu terminal (**PowerShell**):
-
-```powershell
-powershell -ExecutionPolicy Bypass -c "irm https://astral.sh/uv/install.ps1 | iex"
-```
-*(O parâmetro `-ExecutionPolicy Bypass` garante que a instalação funcione mesmo em máquinas Windows com políticas restritivas).*
-
-### Passo B: Instalar o Google Cloud SDK (Sem Admin)
-Se você está no Windows e não tem acesso administrador, execute estes comandos no seu terminal (**PowerShell**) para uma instalação rápida e isolada na sua pasta de usuário:
-
-```powershell
-# 1. Baixar o instalador (ZIP)
-curl.exe -L "https://dl.google.com/dl/cloudsdk/channels/rapid/google-cloud-sdk-windows-x86_64-bundled-python.zip" -o "$env:USERPROFILE\gcloud.zip"
-
-# 2. Extrair os arquivos na sua pasta de usuário
-Expand-Archive -Path "$env:USERPROFILE\gcloud.zip" -DestinationPath "$env:USERPROFILE" -Force
-
-# 3. Rodar o instalador (Aceite 'Y' para todas as perguntas, especialmente para o PATH)
-& "$env:USERPROFILE\google-cloud-sdk\install.bat"
-```
-**Importante:** Após o término, **feche e abra o VS Code** para que os novos comandos sejam reconhecidos pelo Windows.
-
-### Passo C: Sincronizar o Ambiente
-Na pasta raiz do projeto, execute:
-```bash
-uv sync
-```
-Este comando criará uma pasta `.venv/` com o Python 3.13 e todas as bibliotecas (dbt, etc.) configuradas automaticamente.
-
-### Passo D: Configurar o Editor (VS Code ou outro)
-1. Abra a pasta do projeto no seu editor de preferência.
-2. Certifique-se de que o editor está usando o interpretador Python localizado na pasta **`.venv/`** que o `uv` criou. No VS Code, isso geralmente acontece automaticamente, mas você pode forçar pressionando `Ctrl + Shift + P` -> `Python: Select Interpreter`.
-
----
-
-## 🔐 2. Autenticação (Como Logar)
-
-Diferente do ambiente de produção (que usa robôs), aqui no desenvolvimento você usará sua **conta pessoal do Google** (OAuth).
-
-### Passo Único: Login no Terminal
-Execute este comando e siga as instruções (abrir link no navegador e logar):
+Pré-requisitos: [uv](https://docs.astral.sh/uv/) 0.12.x. O Python 3.13 é instalado pelo `uv` conforme o `.python-version`.
 
 ```bash
+git clone https://github.com/prefeitura-rio-smas/pipelines.git
+cd pipelines
+uv sync --all-extras
 gcloud auth application-default login --project rj-smas-dev
+uv run dbt deps --project-dir queries --profiles-dir queries
+uv run dbt debug --project-dir queries --profiles-dir queries
 ```
-*(O parâmetro `--project` evita erros de cota e permissão durante o uso do dbt).*
 
-### Testando a Conexão
-Para ter certeza que o dbt está configurado corretamente, rode:
+O profile `dev` usa OAuth e aponta para `rj-smas-dev`. O target `prod` é exclusivo de CI/Prefect.
+
+## 🏗️ dbt
+
 ```bash
-dbt debug --project-dir queries --profiles-dir queries
-```
-Se aparecer **"All checks passed!"**, você está pronto! 🚀
+# build completo
+uv run dbt build --project-dir queries --profiles-dir queries
 
----
+# um modelo ou domínio (com dependências)
+uv run dbt build --project-dir queries --profiles-dir queries --select nome_do_modelo
+uv run dbt build --project-dir queries --profiles-dir queries --select raw.cadunico+
 
-## ⚡ 3. Como Desenvolver (Dia a Dia)
-
-### Rodando Modelos dbt
-Você pode rodar os modelos dbt manualmente pelo terminal:
-```bash
-# Exemplo: rodar todos os modelos da pasta pic
-dbt run --select pic --project-dir queries --profiles-dir queries
+# documentação
+uv run dbt docs generate --project-dir queries --profiles-dir queries
+uv run dbt docs serve --project-dir queries --profiles-dir queries
 ```
 
-### Rodando Pipelines (Prefect)
-Nossas pipelines são definidas na pasta `pipelines/`. Para rodar ou testar localmente, certifique-se de que seu ambiente virtual (`.venv`) está ativado.
+Camadas em `queries/models/`: `raw/` → `intermediate/` → `marts/`. Detalhes em [`queries/ARCHITECTURE.md`](queries/ARCHITECTURE.md).
 
----
+## 🔄 Pipelines e Prefect
 
-## ⚠️ 4. Solução de Problemas Comuns
+Os flows ficam em `pipelines/` e os deployments em [`prefect.yaml`](prefect.yaml). Em produção eles rodam em containers no work pool `docker-pool`.
 
-*   **Erro de Autenticação**: Seu token pode ter expirado. Rode o `gcloud auth application-default login` novamente.
-*   **Erro 'dbt command not found'**: Certifique-se de que o ambiente virtual está ativado no seu terminal ou use `uv run dbt ...`.
+## ✅ CI
 
----
-*Equipe de Dados - RJ SMAS* 
- 
+- **dbt/Recce** (`ci-recce.yaml`): PRs que alteram modelos rodam `state:modified+` em `rj-smas-dev.ci_<PR>__<SHA>` com `--defer` e enviam o resultado ao Recce Cloud. O dataset é removido ao fechar o PR.
+- **Qualidade**: `ci-lint` (Ruff/SQLFluff), `ci-tests` (Pytest) e `ci-dbt` (`dbt parse`).
+- **Recce é só no CI** — não há script local.
+
+## 🤝 Contribuindo
+
+1. Branch a partir da `main`: `feat/<descrição>` ou `fix/<issue>`.
+2. Commits semânticos: `feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`.
+3. Rode os checks locais: `uv run dbt build ...`, `uv run ruff check .`, `uv run pytest`.
+4. Abra o PR com contexto e solução; se alterou modelos, confira o Recce.
+5. Nunca commite credenciais (`.env`, chaves, senhas).
