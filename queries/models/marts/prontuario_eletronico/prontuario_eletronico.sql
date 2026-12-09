@@ -393,7 +393,7 @@ creas_por_unidade as (
     left join {{ ref('int_filtro_email_unidades') }} as em on p.id_unidade = em.id_unidade
 ),
 
-acolhimentos_por_unidade as (
+acolhimentos_ciclos_por_unidade as (
     select
         p.id_usuario,
         h.id_unidade,
@@ -401,13 +401,46 @@ acolhimentos_por_unidade as (
         any_value(p.flag_uso_substancias_psicoativas) as flag_uso_substancias_psicoativas,
         any_value(p.drogas) as drogas,
         array_agg(
-            h order by
+            h
+            order by
                 if(h.data_saida is null, 0, 1), h.data_entrada desc nulls last,
                 h.id_ciclo desc, to_json_string(h) desc
             limit 1
-        )[offset(0)] as ultimo_ciclo
-    from {{ ref('alta_complexidade') }} as p, unnest(p.historico) as h
+        )[offset(0)] as ultimo_ciclo,
+        array_agg(h order by h.data_entrada, h.id_ciclo) as registros
+    from {{ ref('alta_complexidade') }} as p
+    cross join unnest(p.historico) as h
     group by p.id_usuario, h.id_unidade
+),
+
+acolhimentos_mensais_por_unidade as (
+    select
+        p.id_usuario,
+        m.id_unidade,
+        array_agg(
+            struct(m.id_ciclo, m.mes_referencia, m.tempo_permanencia_dias)
+            order by pos
+        ) as historico_mensal
+    from {{ ref('alta_complexidade') }} as p
+    cross join unnest(p.historico_mensal) as m with offset as pos
+    group by p.id_usuario, m.id_unidade
+),
+
+acolhimentos_por_unidade as (
+    select
+        c.id_usuario,
+        c.id_unidade,
+        c.id_familia,
+        c.flag_uso_substancias_psicoativas,
+        c.drogas,
+        c.ultimo_ciclo,
+        c.registros,
+        coalesce(hm.historico_mensal, []) as historico_mensal
+    from acolhimentos_ciclos_por_unidade as c
+    left join acolhimentos_mensais_por_unidade as hm
+        on
+            c.id_usuario = hm.id_usuario
+            and c.id_unidade is not distinct from hm.id_unidade
 ),
 
 unidades_por_usuario as (
@@ -748,11 +781,15 @@ select
         perfil_alta.ultimo_ciclo.nome_unidade,
         perfil_alta.ultimo_ciclo.data_entrada,
         perfil_alta.ultimo_ciclo.data_saida,
+        perfil_alta.ultimo_ciclo.status_acolhimento,
         perfil_alta.ultimo_ciclo.motivo_saida,
         perfil_alta.ultimo_ciclo.tempo_permanencia_dias,
         perfil_alta.id_familia,
-        perfil_alta.flag_uso_substancias_psicoativas as flag_droga,
-        coalesce(perfil_alta.drogas, []) as drogas
+        coalesce(perfil_alta.flag_uso_substancias_psicoativas, 'Não informado') as flag_droga,
+        coalesce(perfil_alta.drogas, []) as drogas,
+        perfil_alta.ultimo_ciclo.mes_referencia,
+        coalesce(perfil_alta.registros, []) as registros,
+        coalesce(perfil_alta.historico_mensal, []) as historico_mensal
     ) as alta_complexidade
 from {{ ref('dim_usuarios') }} as p
 left join unidades_por_usuario as vinculo on cast(p.id_usuario as string) = vinculo.id_usuario

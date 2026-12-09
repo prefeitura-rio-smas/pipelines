@@ -1,7 +1,7 @@
 version: 2
 models:
   - name: alta_complexidade
-    description: Histórico por usuário; preparação no intermediário do escopo.
+    description: Histórico de acolhimentos por usuário baseado no motor diário de fct_acolhimento_diaria (em paridade com mart_acolhimento_diaria).
     columns:
       - name: id_usuario
         data_tests: [unique, not_null]
@@ -12,6 +12,8 @@ models:
       - name: drogas
         description: "ARRAY<STRUCT<descricao STRING, categoria STRING>> de substâncias declaradas em dim_usuarios.drogas. Categoria ausente aparece como Não informado; [] sem itens com descrição."
       - name: registros
-        description: "Ciclos com autorização por unidade, ordenados por data_entrada e id_ciclo, com motivo_saida traduzido via map_coluna_motivo_desligamento e tempo_permanencia_dias calculado por date_diff(coalesce(data_saida, current_date), data_entrada, day)."
+        description: "Ciclos válidos do motor diário com autorização por unidade, ordenados por data_entrada e id_ciclo, com status_acolhimento (Acolhido/Desligado), motivo_saida traduzido via map_coluna_motivo_desligamento, tempo_permanencia_dias (contagem inclusiva de dias distintos até current_date) e mes_referencia (último mês com diárias)."
+      - name: historico_mensal
+        description: "ARRAY<STRUCT<id_ciclo INT64, id_unidade INT64, mes_referencia DATE, tempo_permanencia_dias INT64>> com os dias distintos por ciclo e mês vindos de fct_acolhimento_diaria."
       - name: ultimo_ciclo
-        description: "Ciclo prioritário do histórico original: aberto primeiro, depois entrada e identificador decrescentes, com desempate pelo conteúdo original; motivo_saida já traduzido."
+        description: "Ciclo prioritário do histórico: aberto primeiro, depois entrada e identificador decrescentes, com desempate pelo conteúdo; status_acolhimento, motivo_saida traduzido e tempo_permanencia_dias inclusivo do motor."
