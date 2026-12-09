@@ -1,26 +1,82 @@
 {{ config(alias='dim_alta_complexidade', schema='core' if target.name == 'prod' else 'gerenciamento__dbt', tags=['pu_dimensoes']) }}
-with historico as (
+with usuarios_validos as (
     select
-        a.id_usuario,
+        id_usuario,
+        id_familia,
+        flag_uso_substancias_psicoativas,
+        drogas
+    from {{ ref('dim_usuarios') }}
+    where nome is not null
+),
+
+diaria_por_mes as (
+    select
+        d.id_usuario,
+        d.id_ciclo,
+        d.id_unidade,
+        any_value(d.data_entrada) as data_entrada,
+        any_value(d.data_saida) as data_saida,
+        any_value(d.motivo_saida) as motivo_saida,
+        date_trunc(d.data_referencia, month) as mes_referencia,
+        count(distinct d.data_referencia) as tempo_permanencia_dias
+    from {{ ref('fct_acolhimento_diaria') }} as d
+    inner join usuarios_validos as u_pac
+        on d.id_usuario = u_pac.id_usuario
+    group by d.id_usuario, d.id_ciclo, d.id_unidade, mes_referencia
+),
+
+ciclos as (
+    select
+        m.id_usuario,
+        m.id_ciclo,
+        m.id_unidade,
+        u.nome_unidade,
+        any_value(m.data_entrada) as data_entrada,
+        any_value(m.data_saida) as data_saida,
+        if(any_value(m.data_saida) is null, 'Acolhido', 'Desligado') as status_acolhimento,
+        {{ map_coluna_motivo_desligamento('any_value(m.motivo_saida)') }} as motivo_saida,
+        sum(m.tempo_permanencia_dias) as tempo_permanencia_dias,
+        max(m.mes_referencia) as mes_referencia
+    from diaria_por_mes as m
+    left join {{ ref('dim_unidades') }} as u
+        on m.id_unidade = u.id_unidade
+    group by m.id_usuario, m.id_ciclo, m.id_unidade, u.nome_unidade
+),
+
+historico as (
+    select
+        c.id_usuario,
         any_value(u_pac.id_familia) as id_familia,
         any_value(u_pac.flag_uso_substancias_psicoativas) as flag_uso_substancias_psicoativas,
         any_value(u_pac.drogas) as drogas,
         array_agg(struct(
-            a.id_ciclo, a.id_unidade, u.nome_unidade,
-            a.data_entrada, a.data_saida,
-            {{ map_coluna_motivo_desligamento('a.motivo_saida') }} as motivo_saida,
-            case
-                when
-                    a.data_entrada is not null
-                    and coalesce(a.data_saida, current_date('America/Sao_Paulo')) >= a.data_entrada
-                    then date_diff(coalesce(a.data_saida, current_date('America/Sao_Paulo')), a.data_entrada, day)
-            end as tempo_permanencia_dias
-        ) order by a.data_entrada, a.id_ciclo) as historico
-    from {{ ref('raw_usuarios_acolhimentos') }} as a
-    inner join {{ ref('dim_usuarios') }} as u_pac on a.id_usuario = u_pac.id_usuario
-    left join {{ ref('dim_unidades') }} as u on a.id_unidade = u.id_unidade
-    where a.data_entrada <= current_date('America/Sao_Paulo')
-    group by a.id_usuario
+            c.id_ciclo,
+            c.id_unidade,
+            c.nome_unidade,
+            c.data_entrada,
+            c.data_saida,
+            c.status_acolhimento,
+            c.motivo_saida,
+            c.tempo_permanencia_dias,
+            c.mes_referencia
+        ) order by c.data_entrada, c.id_ciclo) as historico
+    from ciclos as c
+    inner join usuarios_validos as u_pac
+        on c.id_usuario = u_pac.id_usuario
+    group by c.id_usuario
+),
+
+historico_mensal as (
+    select
+        id_usuario,
+        array_agg(struct(
+            id_ciclo,
+            id_unidade,
+            mes_referencia,
+            tempo_permanencia_dias
+        ) order by data_entrada asc, id_ciclo asc, mes_referencia desc) as historico_mensal
+    from diaria_por_mes
+    group by id_usuario
 ),
 
 registros as (
@@ -43,6 +99,7 @@ select
     p.historico,
     p.drogas,
     coalesce(r.registros, []) as registros,
+    coalesce(hm.historico_mensal, []) as historico_mensal,
     array(
         select as struct ciclo.*
         from unnest(p.historico) as ciclo
@@ -53,3 +110,4 @@ select
     )[safe_offset(0)] as ultimo_ciclo
 from historico as p
 left join registros as r on p.id_usuario = r.id_usuario
+left join historico_mensal as hm on p.id_usuario = hm.id_usuario

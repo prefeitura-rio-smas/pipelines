@@ -10,7 +10,7 @@
 with
 -- 1. Isolamento de unidades nas listas aninhadas e no ciclo selecionado
 inconsistencias_unidades as (
-    {% for lista in ['projetos_sociais', 'atendimentos.registros', 'evolucoes.registros', 'centro_pop.registros', 'centro_pop.historico_mensal', 'creas.registros'] %}
+    {% for lista in ['projetos_sociais', 'atendimentos.registros', 'evolucoes.registros', 'centro_pop.registros', 'centro_pop.historico_mensal', 'creas.registros', 'alta_complexidade.registros'] %}
         select
             'unidade_inconsistente_{{ lista }}' as tipo_validacao,
             cast(p.usuario.id_usuario as string) as identificador,
@@ -251,6 +251,13 @@ inconsistencias_traducoes_alta as (
     where length(trim(coalesce(p.alta_complexidade.motivo_saida, ''))) = 1
     union all
     select
+        'motivo_saida_registro_prontuario_sem_traducao' as tipo_validacao,
+        concat(p.id_usuario_unidade, ':', cast(r.id_ciclo as string)) as identificador,
+        concat('motivo_saida=', r.motivo_saida) as motivo
+    from {{ ref('prontuario_eletronico') }} as p, unnest(p.alta_complexidade.registros) as r
+    where length(trim(coalesce(r.motivo_saida, ''))) = 1
+    union all
+    select
         'motivo_saida_registro_sem_traducao' as tipo_validacao,
         concat(cast(p.id_usuario as string), ':', cast(r.id_ciclo as string)) as identificador,
         concat('motivo_saida=', r.motivo_saida) as motivo
@@ -260,11 +267,11 @@ inconsistencias_traducoes_alta as (
     select
         'flag_droga_fora_do_dominio' as tipo_validacao,
         p.id_usuario_unidade as identificador,
-        concat('flag_droga=', p.alta_complexidade.flag_droga) as motivo
+        concat('flag_droga=', coalesce(p.alta_complexidade.flag_droga, 'NULL')) as motivo
     from {{ ref('prontuario_eletronico') }} as p
     where
-        p.alta_complexidade.flag_droga is not null
-        and p.alta_complexidade.flag_droga not in ('Sim', 'Não')
+        p.alta_complexidade.flag_droga is null
+        or p.alta_complexidade.flag_droga not in ('Sim', 'Não', 'Não informado')
 )
 
 select
