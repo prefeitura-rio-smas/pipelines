@@ -28,34 +28,64 @@ formularios as (
         )
 ),
 
--- 2. Inclusões mais recentes de MSE e PETI por (cidadão, unidade)
+-- 2. Formulários mais recentes de MSE e PETI (inclusões e desligamentos preenchidos)
+-- Desligamentos exigem campo preenchido para evitar que retornos em branco sobrescrevam o desligamento.
 ultimos_formularios as (
     select
-        id_usuario,
-        id_unidade,
-        titulo_formulario,
-        data_evolucao,
-        campos
-    from formularios
+        f.id_usuario,
+        f.id_unidade,
+        f.titulo_formulario,
+        f.data_evolucao,
+        f.campos
+    from formularios as f
     where
-        titulo_formulario in (
+        f.titulo_formulario in (
             'CREAS - MSE - Medidas Socioeducativas',
             'CREAS - Adolescente em trabalho não regulamentado e PETI - Programa de Erradicação do Trabalho Infantil'
         )
+        or (
+            f.titulo_formulario = 'CREAS - MSE - RETORNO'
+            and exists (
+                select 1
+                from unnest(f.campos) as c
+                where
+                    lower(trim(c.label)) in ('data do desligamento', 'motivo do desligamento')
+                    and nullif(trim(c.valor), '') is not null
+            )
+        )
+        or (
+            f.titulo_formulario = 'CREAS - PETI - DESLIGAMENTO - Programa de Erradicação do Trabalho Infantil'
+            and exists (
+                select 1
+                from unnest(f.campos) as c
+                where
+                    lower(trim(c.label)) = 'data do desligamento do peti'
+                    and nullif(trim(c.valor), '') is not null
+            )
+        )
     qualify row_number() over (
-        partition by id_usuario, id_unidade, titulo_formulario
-        order by data_ocorrencia desc nulls last, data_evolucao desc nulls last, id_evolucao desc nulls last, id_evolucao_modulo desc
+        partition by f.id_usuario, f.id_unidade, f.titulo_formulario
+        order by f.data_ocorrencia desc nulls last, f.data_evolucao desc nulls last, f.id_evolucao desc nulls last, f.id_evolucao_modulo desc
     ) = 1
 ),
 
-campos_unicos as (
+respostas_campos as (
     select distinct
         f.id_usuario,
         f.id_unidade,
         f.titulo_formulario,
         f.data_evolucao,
-        lower(trim(c.label)) as rotulo,
-        nullif(trim(c.valor), '') as valor
+        case
+            when f.titulo_formulario = 'CREAS - MSE - Medidas Socioeducativas' and lower(trim(c.label)) = 'data de inclusão no mse' then 'mse_data_inclusao'
+            when f.titulo_formulario = 'CREAS - MSE - Medidas Socioeducativas' and lower(trim(c.label)) = 'medida aplicada' then 'mse_medida_aplicada'
+            when f.titulo_formulario = 'CREAS - MSE - Medidas Socioeducativas' and lower(trim(c.label)) = 'tipo de ato infracional' then 'mse_tipo_ato_infracional'
+            when f.titulo_formulario = 'CREAS - MSE - RETORNO' and lower(trim(c.label)) = 'data do desligamento' then 'mse_data_desligamento'
+            when f.titulo_formulario = 'CREAS - MSE - RETORNO' and lower(trim(c.label)) = 'motivo do desligamento' then 'mse_motivo_desligamento'
+            when f.titulo_formulario = 'CREAS - Adolescente em trabalho não regulamentado e PETI - Programa de Erradicação do Trabalho Infantil' and lower(trim(c.label)) = 'data da inclusão no peti' then 'peti_data_inclusao'
+            when f.titulo_formulario = 'CREAS - PETI - DESLIGAMENTO - Programa de Erradicação do Trabalho Infantil' and lower(trim(c.label)) = 'data do desligamento do peti' then 'peti_data_desligamento'
+        end as campo,
+        nullif(trim(c.valor), '') as valor,
+        {{ data_ocorrencia_parse('c.valor') }} as data_informada
     from ultimos_formularios as f
     left join unnest(f.campos) as c
 ),
@@ -64,90 +94,29 @@ respostas as (
     select
         id_usuario,
         id_unidade,
-        string_agg(if(titulo_formulario = 'CREAS - MSE - Medidas Socioeducativas' and rotulo = 'data de inclusão no mse', valor, null), ', ' order by valor) as mse_data_inclusao,
-        min(if(titulo_formulario = 'CREAS - MSE - Medidas Socioeducativas' and rotulo = 'data de inclusão no mse', {{ data_ocorrencia_parse('valor') }}, null)) as mse_inclusao_dt,
+        string_agg(if(campo = 'mse_data_inclusao', valor, null), ', ' order by valor) as mse_data_inclusao,
+        min(if(campo = 'mse_data_inclusao', data_informada, null)) as mse_inclusao_dt,
         max(if(titulo_formulario = 'CREAS - MSE - Medidas Socioeducativas', data_evolucao, null)) as mse_inclusao_evolucao,
-        string_agg(if(titulo_formulario = 'CREAS - MSE - Medidas Socioeducativas' and rotulo = 'medida aplicada', valor, null), ', ' order by valor) as mse_medida_aplicada,
-        string_agg(if(titulo_formulario = 'CREAS - MSE - Medidas Socioeducativas' and rotulo = 'tipo de ato infracional', valor, null), ', ' order by valor) as mse_tipo_ato_infracional,
-        string_agg(if(titulo_formulario = 'CREAS - Adolescente em trabalho não regulamentado e PETI - Programa de Erradicação do Trabalho Infantil' and rotulo = 'data da inclusão no peti', valor, null), ', ' order by valor) as peti_data_inclusao,
-        min(if(titulo_formulario = 'CREAS - Adolescente em trabalho não regulamentado e PETI - Programa de Erradicação do Trabalho Infantil' and rotulo = 'data da inclusão no peti', {{ data_ocorrencia_parse('valor') }}, null)) as peti_inclusao_dt,
-        max(if(titulo_formulario = 'CREAS - Adolescente em trabalho não regulamentado e PETI - Programa de Erradicação do Trabalho Infantil', data_evolucao, null)) as peti_inclusao_evolucao
-    from campos_unicos
+        string_agg(if(campo = 'mse_medida_aplicada', valor, null), ', ' order by valor) as mse_medida_aplicada,
+        string_agg(if(campo = 'mse_tipo_ato_infracional', valor, null), ', ' order by valor) as mse_tipo_ato_infracional,
+        string_agg(if(campo = 'mse_data_desligamento', valor, null), ', ' order by valor) as mse_data_desligamento,
+        min(if(campo = 'mse_data_desligamento', data_informada, null)) as mse_desligamento_dt,
+        max(if(titulo_formulario = 'CREAS - MSE - RETORNO', data_evolucao, null)) as mse_desligamento_evolucao,
+        string_agg(if(campo = 'mse_motivo_desligamento', valor, null), ', ' order by valor) as mse_motivo_desligamento,
+        string_agg(if(campo = 'peti_data_inclusao', valor, null), ', ' order by valor) as peti_data_inclusao,
+        min(if(campo = 'peti_data_inclusao', data_informada, null)) as peti_inclusao_dt,
+        max(if(titulo_formulario = 'CREAS - Adolescente em trabalho não regulamentado e PETI - Programa de Erradicação do Trabalho Infantil', data_evolucao, null)) as peti_inclusao_evolucao,
+        string_agg(if(campo = 'peti_data_desligamento', valor, null), ', ' order by valor) as peti_data_desligamento,
+        min(if(campo = 'peti_data_desligamento', data_informada, null)) as peti_desligamento_dt,
+        max(if(titulo_formulario = 'CREAS - PETI - DESLIGAMENTO - Programa de Erradicação do Trabalho Infantil', data_evolucao, null)) as peti_desligamento_evolucao
+    from respostas_campos
     group by id_usuario, id_unidade
 ),
 
--- 2b. Desligamentos preenchidos de MSE e PETI (evita que retornos em branco sobrescrevam o desligamento)
-mse_desligamento as (
-    select
-        f.id_usuario,
-        f.id_unidade,
-        f.data_evolucao as desligamento_evolucao,
-        (
-            select string_agg(distinct nullif(trim(c.valor), ''), ', ' order by nullif(trim(c.valor), ''))
-            from unnest(f.campos) as c
-            where lower(trim(c.label)) = 'data do desligamento'
-        ) as data_desligamento,
-        (
-            select min({{ data_ocorrencia_parse('c.valor') }})
-            from unnest(f.campos) as c
-            where lower(trim(c.label)) = 'data do desligamento'
-        ) as desligamento_dt,
-        (
-            select string_agg(distinct nullif(trim(c.valor), ''), ', ' order by nullif(trim(c.valor), ''))
-            from unnest(f.campos) as c
-            where lower(trim(c.label)) = 'motivo do desligamento'
-        ) as motivo_desligamento
-    from formularios as f
-    where
-        f.titulo_formulario = 'CREAS - MSE - RETORNO'
-        and exists (
-            select 1
-            from unnest(f.campos) as c
-            where
-                lower(trim(c.label)) in ('data do desligamento', 'motivo do desligamento')
-                and nullif(trim(c.valor), '') is not null
-        )
-    qualify row_number() over (
-        partition by f.id_usuario, f.id_unidade
-        order by f.data_ocorrencia desc nulls last, f.data_evolucao desc nulls last, f.id_evolucao desc nulls last, f.id_evolucao_modulo desc
-    ) = 1
-),
-
-peti_desligamento as (
-    select
-        f.id_usuario,
-        f.id_unidade,
-        f.data_evolucao as desligamento_evolucao,
-        (
-            select string_agg(distinct nullif(trim(c.valor), ''), ', ' order by nullif(trim(c.valor), ''))
-            from unnest(f.campos) as c
-            where lower(trim(c.label)) = 'data do desligamento do peti'
-        ) as data_desligamento,
-        (
-            select min({{ data_ocorrencia_parse('c.valor') }})
-            from unnest(f.campos) as c
-            where lower(trim(c.label)) = 'data do desligamento do peti'
-        ) as desligamento_dt
-    from formularios as f
-    where
-        f.titulo_formulario = 'CREAS - PETI - DESLIGAMENTO - Programa de Erradicação do Trabalho Infantil'
-        and exists (
-            select 1
-            from unnest(f.campos) as c
-            where
-                lower(trim(c.label)) = 'data do desligamento do peti'
-                and nullif(trim(c.valor), '') is not null
-        )
-    qualify row_number() over (
-        partition by f.id_usuario, f.id_unidade
-        order by f.data_ocorrencia desc nulls last, f.data_evolucao desc nulls last, f.id_evolucao desc nulls last, f.id_evolucao_modulo desc
-    ) = 1
-),
-
--- 2c. Status e reinfração de MSE: último preenchimento entre formulário inicial e retorno
--- Ordena por data_evolucao antes de data_ocorrencia para que desligamentos registrados depois
--- com data retroativa não sejam sobrescritos por retornos de acompanhamento anteriores sem data.
-mse_estado_ultimos as (
+-- 3. Último preenchimento por evolução: status/reinfração MSE e início/desligamento de Penas Alternativas
+-- Ordena por data_evolucao antes de data_ocorrencia para que atualizações posteriores com data
+-- retroativa não sejam sobrescritas por retornos de acompanhamento anteriores sem data.
+ultimos_campos_evolucao as (
     select
         f.id_usuario,
         f.id_unidade,
@@ -155,73 +124,60 @@ mse_estado_ultimos as (
         f.data_ocorrencia,
         f.id_evolucao,
         f.id_evolucao_modulo,
-        lower(trim(c.label)) as rotulo,
-        string_agg(distinct nullif(trim(c.valor), ''), ', ' order by nullif(trim(c.valor), '')) as valor
-    from formularios as f
-    cross join unnest(f.campos) as c
-    where
-        f.titulo_formulario in (
-            'CREAS - MSE - Medidas Socioeducativas',
-            'CREAS - MSE - RETORNO'
-        )
-        and lower(trim(c.label)) in (
-            'em caso de cumprimento de mse, qual o status?',
-            'adolescente em reinfração?'
-        )
-        and nullif(trim(c.valor), '') is not null
-    group by f.id_usuario, f.id_unidade, f.data_evolucao, f.data_ocorrencia, f.id_evolucao, f.id_evolucao_modulo, rotulo
-    qualify row_number() over (
-        partition by f.id_usuario, f.id_unidade, rotulo
-        order by f.data_evolucao desc nulls last, f.data_ocorrencia desc nulls last, f.id_evolucao desc nulls last, f.id_evolucao_modulo desc
-    ) = 1
-),
-
-mse_estado as (
-    select
-        id_usuario,
-        id_unidade,
-        max(if(rotulo = 'em caso de cumprimento de mse, qual o status?', valor, null)) as mse_status,
-        max(if(rotulo = 'adolescente em reinfração?', valor, null)) as mse_adolescente_em_reinfracao
-    from mse_estado_ultimos
-    group by id_usuario, id_unidade
-),
-
--- 3. Penas Alternativas: resolve início e desligamento separadamente e valida pelas datas informadas
-penas_alternativas_ultimos as (
-    select
-        f.id_usuario,
-        f.id_unidade,
-        f.data_evolucao,
-        f.data_ocorrencia,
-        f.id_evolucao,
-        f.id_evolucao_modulo,
-        lower(trim(c.label)) as rotulo,
+        case
+            when
+                f.titulo_formulario in ('CREAS - MSE - Medidas Socioeducativas', 'CREAS - MSE - RETORNO')
+                and lower(trim(c.label)) = 'em caso de cumprimento de mse, qual o status?'
+                then 'mse_status'
+            when
+                f.titulo_formulario in ('CREAS - MSE - Medidas Socioeducativas', 'CREAS - MSE - RETORNO')
+                and lower(trim(c.label)) = 'adolescente em reinfração?'
+                then 'mse_reinfracao'
+            when
+                f.titulo_formulario = 'CREAS - Penas e Medidas Alternativas'
+                and lower(trim(c.label)) = 'data de início da prestação de serviços'
+                then 'penas_inicio'
+            when
+                f.titulo_formulario = 'CREAS - Penas e Medidas Alternativas'
+                and lower(trim(c.label)) = 'data do desligamento'
+                then 'penas_desligamento'
+        end as campo,
         string_agg(distinct nullif(trim(c.valor), ''), ', ' order by nullif(trim(c.valor), '')) as valor,
         min({{ data_ocorrencia_parse('c.valor') }}) as data_informada
     from formularios as f
     cross join unnest(f.campos) as c
     where
-        f.titulo_formulario = 'CREAS - Penas e Medidas Alternativas'
-        and lower(trim(c.label)) in ('data de início da prestação de serviços', 'data do desligamento')
-        and nullif(trim(c.valor), '') is not null
-    group by f.id_usuario, f.id_unidade, f.data_evolucao, f.data_ocorrencia, f.id_evolucao, f.id_evolucao_modulo, rotulo
+        nullif(trim(c.valor), '') is not null
+        and (
+            (
+                f.titulo_formulario in ('CREAS - MSE - Medidas Socioeducativas', 'CREAS - MSE - RETORNO')
+                and lower(trim(c.label)) in ('em caso de cumprimento de mse, qual o status?', 'adolescente em reinfração?')
+            )
+            or (
+                f.titulo_formulario = 'CREAS - Penas e Medidas Alternativas'
+                and lower(trim(c.label)) in ('data de início da prestação de serviços', 'data do desligamento')
+            )
+        )
+    group by f.id_usuario, f.id_unidade, f.data_evolucao, f.data_ocorrencia, f.id_evolucao, f.id_evolucao_modulo, campo
     qualify row_number() over (
-        partition by f.id_usuario, f.id_unidade, rotulo
+        partition by f.id_usuario, f.id_unidade, campo
         order by f.data_evolucao desc nulls last, f.data_ocorrencia desc nulls last, f.id_evolucao desc nulls last, f.id_evolucao_modulo desc
     ) = 1
 ),
 
-penas_alternativas as (
+estado_e_penas as (
     select
         id_usuario,
         id_unidade,
-        max(if(rotulo = 'data de início da prestação de serviços', valor, null)) as data_inicio,
-        max(if(rotulo = 'data de início da prestação de serviços', data_informada, null)) as inicio_dt,
-        max(if(rotulo = 'data de início da prestação de serviços', data_evolucao, null)) as inicio_evolucao,
-        max(if(rotulo = 'data do desligamento', valor, null)) as data_desligamento,
-        max(if(rotulo = 'data do desligamento', data_informada, null)) as desligamento_dt,
-        max(if(rotulo = 'data do desligamento', data_evolucao, null)) as desligamento_evolucao
-    from penas_alternativas_ultimos
+        max(if(campo = 'mse_status', valor, null)) as mse_status,
+        max(if(campo = 'mse_reinfracao', valor, null)) as mse_adolescente_em_reinfracao,
+        max(if(campo = 'penas_inicio', valor, null)) as penas_inicio,
+        max(if(campo = 'penas_inicio', data_informada, null)) as penas_inicio_dt,
+        max(if(campo = 'penas_inicio', data_evolucao, null)) as penas_inicio_evolucao,
+        max(if(campo = 'penas_desligamento', valor, null)) as penas_desligamento,
+        max(if(campo = 'penas_desligamento', data_informada, null)) as penas_desligamento_dt,
+        max(if(campo = 'penas_desligamento', data_evolucao, null)) as penas_desligamento_evolucao
+    from ultimos_campos_evolucao
     group by id_usuario, id_unidade
 ),
 
@@ -302,66 +258,28 @@ perfil_por_unidade as (
         struct(
             r.mse_data_inclusao,
             r.mse_medida_aplicada,
-            mse.mse_status,
+            ep.mse_status,
             r.mse_tipo_ato_infracional,
-            mse.mse_adolescente_em_reinfracao,
-            if(
-                coalesce(
-                    mse_desl.desligamento_dt >= r.mse_inclusao_dt,
-                    mse_desl.desligamento_evolucao >= r.mse_inclusao_evolucao,
-                    true
-                ),
-                mse_desl.data_desligamento,
-                null
-            ) as mse_data_desligamento,
-            if(
-                coalesce(
-                    mse_desl.desligamento_dt >= r.mse_inclusao_dt,
-                    mse_desl.desligamento_evolucao >= r.mse_inclusao_evolucao,
-                    true
-                ),
-                mse_desl.motivo_desligamento,
-                null
-            ) as mse_motivo_desligamento,
+            ep.mse_adolescente_em_reinfracao,
+            if(coalesce(r.mse_desligamento_dt >= r.mse_inclusao_dt, r.mse_desligamento_evolucao >= r.mse_inclusao_evolucao, true), r.mse_data_desligamento, null) as mse_data_desligamento,
+            if(coalesce(r.mse_desligamento_dt >= r.mse_inclusao_dt, r.mse_desligamento_evolucao >= r.mse_inclusao_evolucao, true), r.mse_motivo_desligamento, null) as mse_motivo_desligamento,
             r.peti_data_inclusao,
-            if(
-                coalesce(
-                    peti_desl.desligamento_dt >= r.peti_inclusao_dt,
-                    peti_desl.desligamento_evolucao >= r.peti_inclusao_evolucao,
-                    true
-                ),
-                peti_desl.data_desligamento,
-                null
-            ) as peti_data_desligamento,
+            if(coalesce(r.peti_desligamento_dt >= r.peti_inclusao_dt, r.peti_desligamento_evolucao >= r.peti_inclusao_evolucao, true), r.peti_data_desligamento, null) as peti_data_desligamento,
             p.paefi_data_inclusao,
             p.paefi_data_desligamento,
             retorno.motivo_desligamento as paefi_motivo_desligamento,
-            pa.data_inicio as penas_alternativas_data_inicio,
-            if(
-                coalesce(
-                    pa.desligamento_dt >= pa.inicio_dt,
-                    pa.desligamento_evolucao >= pa.inicio_evolucao,
-                    true
-                ),
-                pa.data_desligamento,
-                null
-            ) as penas_alternativas_data_desligamento
+            ep.penas_inicio as penas_alternativas_data_inicio,
+            if(coalesce(ep.penas_desligamento_dt >= ep.penas_inicio_dt, ep.penas_desligamento_evolucao >= ep.penas_inicio_evolucao, true), ep.penas_desligamento, null) as penas_alternativas_data_desligamento
         ) as creas
     from chaves_unidade as c
     left join respostas as r
         on c.id_usuario = r.id_usuario and c.id_unidade is not distinct from r.id_unidade
-    left join mse_estado as mse
-        on c.id_usuario = mse.id_usuario and c.id_unidade is not distinct from mse.id_unidade
-    left join mse_desligamento as mse_desl
-        on c.id_usuario = mse_desl.id_usuario and c.id_unidade is not distinct from mse_desl.id_unidade
-    left join peti_desligamento as peti_desl
-        on c.id_usuario = peti_desl.id_usuario and c.id_unidade is not distinct from peti_desl.id_unidade
+    left join estado_e_penas as ep
+        on c.id_usuario = ep.id_usuario and c.id_unidade is not distinct from ep.id_unidade
     left join paefi as p
         on c.id_usuario = p.id_usuario and c.id_unidade is not distinct from p.id_unidade
     left join paefi_retorno as retorno
         on c.id_usuario = retorno.id_usuario and c.id_unidade is not distinct from retorno.id_unidade
-    left join penas_alternativas as pa
-        on c.id_usuario = pa.id_usuario and c.id_unidade is not distinct from pa.id_unidade
 ),
 
 historico_por_usuario as (

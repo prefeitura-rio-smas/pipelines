@@ -268,21 +268,8 @@ inconsistencias_traducoes_alta as (
 ),
 
 -- 7. Coerência temporal, paridade e contrato da struct creas
-dim_creas_chaves as (
-    select concat(cast(c.id_usuario as string), ':', coalesce(cast(r.id_unidade as string), '')) as id_usuario_unidade
-    from {{ ref('creas') }} as c
-    cross join unnest(c.registros) as r
-),
-
-prontuario_creas_chaves as (
-    select id_usuario_unidade
-    from {{ ref('prontuario_eletronico') }}
-    where array_length(creas.registros) > 0
-),
-
-inconsistencias_creas as (
+creas_checagens as (
     select
-        'creas_invariante_ou_contrato' as tipo_validacao,
         p.id_usuario_unidade as identificador,
         case
             when array_length(p.creas.registros) > 1 then 'registros_multiplicados'
@@ -299,34 +286,45 @@ inconsistencias_creas as (
                 then 'paefi_desligamento_anterior_inclusao'
             when {{ data_ocorrencia_parse('p.creas.penas_alternativas_data_desligamento') }} < {{ data_ocorrencia_parse('p.creas.penas_alternativas_data_inicio') }}
                 then 'penas_desligamento_anterior_inicio'
-            else 'string_vazia_em_creas'
+            when
+                '' in (
+                    p.creas.mse_data_inclusao,
+                    p.creas.mse_medida_aplicada,
+                    p.creas.mse_status,
+                    p.creas.mse_tipo_ato_infracional,
+                    p.creas.mse_adolescente_em_reinfracao,
+                    p.creas.mse_data_desligamento,
+                    p.creas.mse_motivo_desligamento,
+                    p.creas.peti_data_inclusao,
+                    p.creas.peti_data_desligamento,
+                    p.creas.paefi_motivo_desligamento,
+                    p.creas.penas_alternativas_data_inicio,
+                    p.creas.penas_alternativas_data_desligamento
+                )
+                then 'string_vazia_em_creas'
         end as motivo
     from {{ ref('prontuario_eletronico') }} as p
-    where
-        array_length(p.creas.registros) > 1
-        or (
-            array_length(p.creas.registros) = 1
-            and to_json_string(struct({{ campos_perfil_creas('p.creas') }}))
-            != to_json_string(struct({{ campos_perfil_creas('p.creas.registros[offset(0)]') }}))
-        )
-        or {{ data_ocorrencia_parse('p.creas.mse_data_desligamento') }} < {{ data_ocorrencia_parse('p.creas.mse_data_inclusao') }}
-        or {{ data_ocorrencia_parse('p.creas.peti_data_desligamento') }} < {{ data_ocorrencia_parse('p.creas.peti_data_inclusao') }}
-        or p.creas.paefi_data_desligamento < p.creas.paefi_data_inclusao
-        or {{ data_ocorrencia_parse('p.creas.penas_alternativas_data_desligamento') }} < {{ data_ocorrencia_parse('p.creas.penas_alternativas_data_inicio') }}
-        or '' in (
-            p.creas.mse_data_inclusao,
-            p.creas.mse_medida_aplicada,
-            p.creas.mse_status,
-            p.creas.mse_tipo_ato_infracional,
-            p.creas.mse_adolescente_em_reinfracao,
-            p.creas.mse_data_desligamento,
-            p.creas.mse_motivo_desligamento,
-            p.creas.peti_data_inclusao,
-            p.creas.peti_data_desligamento,
-            p.creas.paefi_motivo_desligamento,
-            p.creas.penas_alternativas_data_inicio,
-            p.creas.penas_alternativas_data_desligamento
-        )
+),
+
+dim_creas_chaves as (
+    select concat(cast(c.id_usuario as string), ':', coalesce(cast(r.id_unidade as string), '')) as id_usuario_unidade
+    from {{ ref('creas') }} as c
+    cross join unnest(c.registros) as r
+),
+
+prontuario_creas_chaves as (
+    select id_usuario_unidade
+    from {{ ref('prontuario_eletronico') }}
+    where array_length(creas.registros) > 0
+),
+
+inconsistencias_creas as (
+    select
+        'creas_invariante_ou_contrato' as tipo_validacao,
+        identificador,
+        motivo
+    from creas_checagens
+    where motivo is not null
     union all
     select
         'creas_paridade_dim_vs_prontuario' as tipo_validacao,
