@@ -265,6 +265,77 @@ inconsistencias_traducoes_alta as (
     where
         p.alta_complexidade.flag_droga is not null
         and p.alta_complexidade.flag_droga not in ('Sim', 'Não')
+),
+
+-- 7. Coerência temporal, paridade e contrato da struct creas
+dim_creas_chaves as (
+    select concat(cast(c.id_usuario as string), ':', coalesce(cast(r.id_unidade as string), '')) as id_usuario_unidade
+    from {{ ref('creas') }} as c
+    cross join unnest(c.registros) as r
+),
+
+prontuario_creas_chaves as (
+    select id_usuario_unidade
+    from {{ ref('prontuario_eletronico') }}
+    where array_length(creas.registros) > 0
+),
+
+inconsistencias_creas as (
+    select
+        'creas_invariante_ou_contrato' as tipo_validacao,
+        p.id_usuario_unidade as identificador,
+        case
+            when array_length(p.creas.registros) > 1 then 'registros_multiplicados'
+            when
+                array_length(p.creas.registros) = 1
+                and to_json_string(struct({{ campos_perfil_creas('p.creas') }}))
+                != to_json_string(struct({{ campos_perfil_creas('p.creas.registros[offset(0)]') }}))
+                then 'raiz_diverge_registro'
+            when {{ data_ocorrencia_parse('p.creas.mse_data_desligamento') }} < {{ data_ocorrencia_parse('p.creas.mse_data_inclusao') }}
+                then 'mse_desligamento_anterior_inclusao'
+            when {{ data_ocorrencia_parse('p.creas.peti_data_desligamento') }} < {{ data_ocorrencia_parse('p.creas.peti_data_inclusao') }}
+                then 'peti_desligamento_anterior_inclusao'
+            when p.creas.paefi_data_desligamento < p.creas.paefi_data_inclusao
+                then 'paefi_desligamento_anterior_inclusao'
+            when {{ data_ocorrencia_parse('p.creas.penas_alternativas_data_desligamento') }} < {{ data_ocorrencia_parse('p.creas.penas_alternativas_data_inicio') }}
+                then 'penas_desligamento_anterior_inicio'
+            else 'string_vazia_em_creas'
+        end as motivo
+    from {{ ref('prontuario_eletronico') }} as p
+    where
+        array_length(p.creas.registros) > 1
+        or (
+            array_length(p.creas.registros) = 1
+            and to_json_string(struct({{ campos_perfil_creas('p.creas') }}))
+            != to_json_string(struct({{ campos_perfil_creas('p.creas.registros[offset(0)]') }}))
+        )
+        or {{ data_ocorrencia_parse('p.creas.mse_data_desligamento') }} < {{ data_ocorrencia_parse('p.creas.mse_data_inclusao') }}
+        or {{ data_ocorrencia_parse('p.creas.peti_data_desligamento') }} < {{ data_ocorrencia_parse('p.creas.peti_data_inclusao') }}
+        or p.creas.paefi_data_desligamento < p.creas.paefi_data_inclusao
+        or {{ data_ocorrencia_parse('p.creas.penas_alternativas_data_desligamento') }} < {{ data_ocorrencia_parse('p.creas.penas_alternativas_data_inicio') }}
+        or '' in (
+            p.creas.mse_data_inclusao,
+            p.creas.mse_medida_aplicada,
+            p.creas.mse_status,
+            p.creas.mse_tipo_ato_infracional,
+            p.creas.mse_adolescente_em_reinfracao,
+            p.creas.mse_data_desligamento,
+            p.creas.mse_motivo_desligamento,
+            p.creas.peti_data_inclusao,
+            p.creas.peti_data_desligamento,
+            p.creas.paefi_motivo_desligamento,
+            p.creas.penas_alternativas_data_inicio,
+            p.creas.penas_alternativas_data_desligamento
+        )
+    union all
+    select
+        'creas_paridade_dim_vs_prontuario' as tipo_validacao,
+        coalesce(d.id_usuario_unidade, p.id_usuario_unidade) as identificador,
+        if(d.id_usuario_unidade is null, 'apenas_no_prontuario', 'apenas_na_dim_creas') as motivo
+    from dim_creas_chaves as d
+    full outer join prontuario_creas_chaves as p
+        on d.id_usuario_unidade = p.id_usuario_unidade
+    where d.id_usuario_unidade is null or p.id_usuario_unidade is null
 )
 
 select
@@ -302,3 +373,9 @@ select
     identificador,
     motivo
 from inconsistencias_traducoes_alta
+union all
+select
+    tipo_validacao,
+    identificador,
+    motivo
+from inconsistencias_creas
