@@ -85,8 +85,12 @@ def apply_arcgis_feedback(
 
             if col.lower() == "objectid":
                 attributes["objectid"] = int(value)
-            else:
-                attributes[col] = _to_arcgis_value(col, clean_value)
+                continue
+
+            if hasattr(clean_value, "strftime"):
+                clean_value = clean_value.strftime("%Y-%m-%d")
+
+            attributes[col] = _to_arcgis_value(col, clean_value)
         updates.append({"attributes": attributes})
 
     logger.info(f"Preparados {len(updates)} updates para o ArcGIS.")
