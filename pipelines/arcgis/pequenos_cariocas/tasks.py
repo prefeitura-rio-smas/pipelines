@@ -77,7 +77,7 @@ def apply_arcgis_feedback(
                 continue
 
             clean_value = value
-            if str(value).strip().lower() in ["none", "nan", "null", ""]:
+            if str(value).strip().lower() in ["none", "nan", "null", "nat", ""]:
                 clean_value = None
 
             if clean_value is None:
