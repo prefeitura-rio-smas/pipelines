@@ -2,13 +2,13 @@
 
 with m as (
 
-    select * from {{ ref('mart_meta_ar_cpf') }}
-    where data_particao = (
-        select max(data_particao)
-        from {{ ref('mart_meta_ar_cpf') }}
+    select * from {{ ref('mart_meta_ar_cpf') }} as mm
+    where mm.data_particao = (
+        select max(mm2.data_particao)
+        from {{ ref('mart_meta_ar_cpf') }} as mm2
     )
-      and status_monitoramento_cpf = 'ativo'
-      and data_saida is null
+    and mm.status_monitoramento_cpf = 'ativo'
+    and mm.data_saida is null
 
 ),
 
@@ -21,5 +21,5 @@ cw as (
 
 select m.*
 from m
-left join cw using (id_membro_familia)
+left join cw on m.id_membro_familia = cw.id_membro_familia
 where cw.id_membro_familia is null

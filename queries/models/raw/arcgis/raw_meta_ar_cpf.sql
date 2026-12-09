@@ -16,13 +16,6 @@ select
     status_monitoramento_cpf,
     cpf_pic,
     cpf_cadun,
-    date(timestamp_millis(safe_cast(regexp_replace(data_entrada, r'\.0$', '') as int64))) as data_entrada,
-    date(timestamp_millis(safe_cast(regexp_replace(data_saida, r'\.0$', '') as int64))) as data_saida,
-    date(timestamp_millis(safe_cast(regexp_replace(data_ingresso, r'\.0$', '') as int64))) as data_ingresso,
-    date(data_particao_cadun) as data_particao_cadun,
-    date(data_atualizacao_cadun) as data_atualizacao_cadun,
-    date(protocolo_data_referencia) as protocolo_data_referencia,
-    date(timestamp_millis(safe_cast(regexp_replace(nascimento_data, r'\.0$', '') as int64))) as nascimento_data,
     protocolo_secretaria,
     protocolo_id,
     protocolo_descricao,
@@ -47,5 +40,12 @@ select
     created_date,
     last_edited_date,
     created_user,
-    last_edited_user
+    last_edited_user,
+    date(timestamp_millis(safe_cast(regexp_replace(data_entrada, r'\.0$', '') as int64))) as data_entrada,
+    date(timestamp_millis(safe_cast(regexp_replace(data_saida, r'\.0$', '') as int64))) as data_saida,
+    date(timestamp_millis(safe_cast(regexp_replace(data_ingresso, r'\.0$', '') as int64))) as data_ingresso,
+    date(data_particao_cadun) as data_particao_cadun,
+    date(data_atualizacao_cadun) as data_atualizacao_cadun,
+    date(protocolo_data_referencia) as protocolo_data_referencia,
+    date(timestamp_millis(safe_cast(regexp_replace(nascimento_data, r'\.0$', '') as int64))) as nascimento_data
 from {{ source('arcgis_raw', 'meta_ar_cpf_raw') }}

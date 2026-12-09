@@ -6,17 +6,17 @@ from prefect import task
 import requests
 
 from pipelines.arcgis.constants import settings
-from pipelines.arcgis.pequenos_cariocas.tasks import (
-    _DATE_CLASSIC_COLUMNS,
-    _to_arcgis_value,
-)
-from pipelines.arcgis.utils import _get_arcgis_token, bq_client, resolve_arcgis_url
 from pipelines.arcgis.pequenos_cariocas.meta_ar_cpf.constants import (
     CREATE_TABLE,
     DATASET,
     DRY_RUN,
     IS_PROD,
 )
+from pipelines.arcgis.pequenos_cariocas.tasks import (
+    _DATE_CLASSIC_COLUMNS,
+    _to_arcgis_value,
+)
+from pipelines.arcgis.utils import _get_arcgis_token, bq_client, resolve_arcgis_url
 
 CW_TABLE_NAME = "crosswalk_meta_acordo_resultados_cpf" if IS_PROD else "crosswalk_meta_ar_cpf"
 
@@ -60,7 +60,7 @@ def apply_arcgis_adds(item_id: str, layer_idx: int = 0):
     ensure_crosswalk_table()
 
     # 2. Candidatos a create já vêm resolvidos pelo dbt (mart × crosswalk)
-    query = f"SELECT * FROM `{create_table}`"
+    query = f"SELECT * FROM `{create_table}`"  # noqa: S608
     rows = client.query(query).to_dataframe()
 
     if rows.empty:

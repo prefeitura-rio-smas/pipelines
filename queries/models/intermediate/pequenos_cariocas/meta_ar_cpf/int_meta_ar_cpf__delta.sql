@@ -2,10 +2,10 @@
 
 with m as (
 
-    select * from {{ ref('int_meta_ar_cpf__estado') }}
-    where data_particao = (
-        select max(data_particao)
-        from {{ ref('int_meta_ar_cpf__estado') }}
+    select * from {{ ref('int_meta_ar_cpf__estado') }} as e
+    where e.data_particao = (
+        select max(e2.data_particao)
+        from {{ ref('int_meta_ar_cpf__estado') }} as e2
     )
 
 ),
@@ -131,5 +131,5 @@ select
         or m.data_ingresso is distinct from r.data_ingresso
     ) as has_delta
 from m
-join cw on m.id_membro_familia = cw.id_membro_familia
+inner join cw on m.id_membro_familia = cw.id_membro_familia
 left join r on cw.objectid_arcgis = cast(r.objectid as int64)

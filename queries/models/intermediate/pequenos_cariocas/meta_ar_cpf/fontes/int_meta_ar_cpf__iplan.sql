@@ -37,7 +37,7 @@ select
     app.bairro,
     app.data_referencia_participante,
     part.pic.grupo as grupo_detalhado,
-    part.pic.data_ingresso as data_ingresso,
+    part.pic.data_ingresso,
     protocolo.protocolo_secretaria,
     protocolo.protocolo_id,
     protocolo.protocolo_descricao,

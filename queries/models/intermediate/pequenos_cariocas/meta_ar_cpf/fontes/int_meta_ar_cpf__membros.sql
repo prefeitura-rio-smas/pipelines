@@ -6,5 +6,6 @@ select distinct
     id_familia,
     id_membro_familia
 from {{ source('cadunico', 'identificacao_primeira_pessoa') }}
-where data_particao = date('{{ particao_membros }}')
-  and estado_cadastral = 'Cadastrado'
+where
+    data_particao = date('{{ particao_membros }}')
+    and estado_cadastral = 'Cadastrado'

@@ -1,15 +1,17 @@
+import os
+
 from prefect import flow
 from prefect_dbt.cli.commands import trigger_dbt_cli_command
-from pipelines.arcgis.tasks import load_arcgis_to_bigquery
-from pipelines.arcgis.pequenos_cariocas.tasks import apply_arcgis_feedback
-from pipelines.arcgis.pequenos_cariocas.meta_ar_cpf.tasks import apply_arcgis_adds
+
 from pipelines.arcgis.pequenos_cariocas.meta_ar_cpf.constants import (
     DATASET,
     ITEM_ID,
     LAYER_IDX,
     UPDATES_TABLE,
 )
-import os
+from pipelines.arcgis.pequenos_cariocas.meta_ar_cpf.tasks import apply_arcgis_adds
+from pipelines.arcgis.pequenos_cariocas.tasks import apply_arcgis_feedback
+from pipelines.arcgis.tasks import load_arcgis_to_bigquery
 
 # --- Subflows ---
 
@@ -96,7 +98,6 @@ def meta_ar_cpf_cadunico_sync():
 
 
 if __name__ == "__main__":
-    import sys
     print("Use 'prefect deployment run ...' para executar os flows.")
     print("  Meta AR CPF | Operador Sync  (extract only, horário)")
     print("  Meta AR CPF | Cadúnico Sync  (ciclo completo, manual)")

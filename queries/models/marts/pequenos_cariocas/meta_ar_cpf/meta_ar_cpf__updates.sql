@@ -2,10 +2,6 @@
 
 select
     objectid,
-    case
-        when status_monitoramento_cpf = 'inativo' then 'status'
-        else 'dados'
-    end as tipo,
     cpf_pic,
     cpf_cadun,
     id_familia,
@@ -41,6 +37,10 @@ select
     data_entrada,
     data_saida,
     data_ingresso,
-    status_monitoramento_cpf
+    status_monitoramento_cpf,
+    case
+        when status_monitoramento_cpf = 'inativo' then 'status'
+        else 'dados'
+    end as tipo
 from {{ ref('int_meta_ar_cpf__delta') }}
 where has_delta

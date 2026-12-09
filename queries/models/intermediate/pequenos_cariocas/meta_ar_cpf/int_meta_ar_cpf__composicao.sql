@@ -18,7 +18,7 @@ cadunico as (
 
 )
 
-select
+select  -- noqa: ST06
     iplan.id_membro_familia,
     iplan.id_familia,
     regexp_replace(iplan.cpf_pic, r'(\d{3})(\d{3})(\d{3})(\d{2})', r'\1.\2.\3-\4') as cpf_pic,
@@ -57,13 +57,13 @@ select
     cadunico.data_particao,
     cadunico.data_base_cadunico,
     iplan.data_referencia_participante,
-    case
-        when iplan.status = 'Ativo'
-         and iplan.situacao = 'Irregular'
-         and iplan.protocolo_status = 'irregular'
-         and iplan.cpf_pic is null then true
-        else false
-    end as is_sem_cpf
+    coalesce(
+        iplan.status = 'Ativo'
+        and iplan.situacao = 'Irregular'
+        and iplan.protocolo_status = 'irregular'
+        and iplan.cpf_pic is null,
+        false
+    ) as is_sem_cpf
 from iplan
-join membros on iplan.id_membro_familia = membros.id_membro_familia
+inner join membros on iplan.id_membro_familia = membros.id_membro_familia
 left join cadunico on iplan.id_membro_familia = cadunico.id_membro_familia

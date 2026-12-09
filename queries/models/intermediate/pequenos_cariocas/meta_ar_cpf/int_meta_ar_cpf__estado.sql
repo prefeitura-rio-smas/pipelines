@@ -8,7 +8,9 @@
 
 with cw as (
 
-    select id_membro_familia, objectid_arcgis
+    select
+        id_membro_familia,
+        objectid_arcgis
     from {{ source('pequenos_cariocas', 'crosswalk_meta_acordo_resultados_cpf') }}
 
 ),
@@ -17,10 +19,10 @@ comp as (
 
     select c.*
     from {{ ref('int_meta_ar_cpf__composicao') }} as c
-    join cw on c.id_membro_familia = cw.id_membro_familia
+    inner join cw on c.id_membro_familia = cw.id_membro_familia
     where c.data_particao = (
-        select max(data_particao)
-        from {{ ref('int_meta_ar_cpf__composicao') }}
+        select max(c2.data_particao)
+        from {{ ref('int_meta_ar_cpf__composicao') }} as c2
     )
 
 ),
@@ -33,29 +35,29 @@ layer as (
 ),
 
 {% if is_incremental() %}
-hist as (
+    hist as (
 
-    select
-        id_membro_familia,
-        min(data_entrada) as data_entrada,
-        max(case when status_monitoramento_cpf = 'ativo' then data_particao end) as ultima_particao_ativa
-    from {{ this }}
-    group by id_membro_familia
+        select
+            id_membro_familia,
+            min(data_entrada) as data_entrada,
+            max(case when status_monitoramento_cpf = 'ativo' then data_particao end) as ultima_particao_ativa
+        from {{ this }}
+        group by id_membro_familia
 
-),
+    ),
 {% endif %}
 
 final as (
 
     select
         comp.* except (data_base_cadunico, data_referencia_participante, situacao, data_ingresso, is_sem_cpf)
-            replace (
-                coalesce(
-                    nullif(trim(comp.cas), ''),
-                    nullif(trim(layer.cas), ''),
-                    'Não Informado'
-                ) as cas
-            ),
+        replace (
+            coalesce(
+                nullif(trim(comp.cas), ''),
+                nullif(trim(layer.cas), ''),
+                'Não Informado'
+            ) as cas
+        ),
         case when comp.is_sem_cpf then 'ativo' else 'inativo' end as status_monitoramento_cpf,
         coalesce(
             {% if is_incremental() %}hist.data_entrada,{% endif %}
@@ -74,7 +76,7 @@ final as (
     from comp
     left join layer on comp.id_membro_familia = layer.id_membro_familia
     {% if is_incremental() %}
-    left join hist on comp.id_membro_familia = hist.id_membro_familia
+        left join hist on comp.id_membro_familia = hist.id_membro_familia
     {% endif %}
 
 ),
@@ -115,14 +117,14 @@ faltantes as (
         layer.complemento_adicional_cadun,
         layer.refencia_logradouro_cadun,
         layer.data_particao_cadun,
-        (select max(data_particao) from {{ ref('int_meta_ar_cpf__composicao') }}) as data_particao,
+        (select max(c3.data_particao) from {{ ref('int_meta_ar_cpf__composicao') }} as c3) as data_particao,
         layer.status_monitoramento_cpf,
         layer.data_entrada,
         layer.data_saida,
         layer.data_ingresso
     from cw
     left join comp on cw.id_membro_familia = comp.id_membro_familia
-    join layer on cw.id_membro_familia = layer.id_membro_familia
+    inner join layer on cw.id_membro_familia = layer.id_membro_familia
     where comp.id_membro_familia is null
 
 )

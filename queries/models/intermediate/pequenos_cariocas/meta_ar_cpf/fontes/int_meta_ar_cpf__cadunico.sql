@@ -14,14 +14,17 @@ rf as (
         nome,
         data_particao
     from {{ ref('raw_identificacao_primeira_pessoa') }}
-    where parentesco_responsavel_familia = 'Pessoa Responsável pela Unidade Familiar - RF'
-      and estado_cadastral = 'Cadastrado'
+    where
+        parentesco_responsavel_familia = 'Pessoa Responsável pela Unidade Familiar - RF'
+        and estado_cadastral = 'Cadastrado'
 
 ),
 
 doc as (
 
-    select id_membro_familia, cpf
+    select
+        id_membro_familia,
+        cpf
     from {{ ref('raw_documento_pessoa') }}
 
 ),
@@ -43,8 +46,12 @@ en as (
         condicao_cadastro,
         data_atualizacao,
         id_unidade_territorial,
-        coalesce(unidade_territorial, localidade) as unidade_territorial,
         localidade,
+        complemento,
+        complemento_adicional,
+        refencia_logradouro,
+        data_particao,
+        coalesce(unidade_territorial, localidade) as unidade_territorial,
         trim(
             regexp_replace(
                 concat(
@@ -56,11 +63,7 @@ en as (
                 r'\s+',
                 ' '
             )
-        ) as endereco,
-        complemento,
-        complemento_adicional,
-        refencia_logradouro,
-        data_particao
+        ) as endereco
     from {{ ref('raw_identificacao_controle') }}
     where estado_cadastro = 'Cadastrado'
 
@@ -93,7 +96,9 @@ utl_norm as (
 
 cas_override as (
 
-    select id_membro_familia, cas
+    select
+        id_membro_familia,
+        cas
     from {{ source('pequenos_cariocas', 'meta_ar_cpf_cas_override') }}
 
 )
@@ -101,36 +106,8 @@ cas_override as (
 select
     m.id_familia,
     m.id_membro_familia,
-    regexp_replace(doc.cpf, r'(\d{3})(\d{3})(\d{3})(\d{2})', r'\1.\2.\3-\4') as cpf_cadun,
-    coalesce(
-        nullif(trim(cas_override.cas), ''),
-        case
-            when nullif(trim(utl.cas), '') is not null then
-                case utl.cas
-                    when '01' then '01ª CAS' when '02' then '02ª CAS'
-                    when '03' then '03ª CAS' when '04' then '04ª CAS'
-                    when '05' then '05ª CAS' when '06' then '06ª CAS'
-                    when '07' then '07ª CAS' when '08' then '08ª CAS'
-                    when '09' then '09ª CAS' when '10' then '10ª CAS'
-                    else null
-                end
-            else nullif(trim(utl_norm.cas), '')
-        end
-    ) as cas,
-    case when en.condicao_cadastro like '%Desatualizado%' then 'Desatualizado' else 'Atualizado' end as condicao_cadastro_cadun,
     en.data_atualizacao as data_atualizacao_cadun,
     rf.nome as nome_rf_cadun,
-    regexp_replace(doc_rf.cpf, r'(\d{3})(\d{3})(\d{3})(\d{2})', r'\1.\2.\3-\4') as cpf_rf_cadun,
-    concat(
-        '55',
-        tel.contato_ddd,
-        case
-            when length(tel.contato_telefone) = 8 and substr(tel.contato_telefone, 1, 1) in ('2','3','4','5') then tel.contato_telefone
-            when length(tel.contato_telefone) = 8 and substr(tel.contato_telefone, 1, 1) not in ('6','7','8','9') then concat('9', tel.contato_telefone)
-            when length(tel.contato_telefone) = 9 and substr(tel.contato_telefone, 1, 1) = '9' then tel.contato_telefone
-            else null
-        end
-    ) as telefone_cadun,
     utl.bairro as bairro_cadun,
     en.unidade_territorial as unidade_territorial_cadun,
     en.endereco as endereco_cadun,
@@ -138,8 +115,35 @@ select
     en.complemento_adicional as complemento_adicional_cadun,
     en.refencia_logradouro as refencia_logradouro_cadun,
     rf.data_particao as data_particao_cadun,
-    (select max(data_particao) from {{ ref('raw_identificacao_primeira_pessoa') }}) as data_particao,
-    (select max(data_particao) from {{ ref('raw_identificacao_primeira_pessoa') }}) as data_base_cadunico
+    regexp_replace(doc.cpf, r'(\d{3})(\d{3})(\d{3})(\d{2})', r'\1.\2.\3-\4') as cpf_cadun,
+    coalesce(
+        nullif(trim(cas_override.cas), ''),
+        case
+            when nullif(trim(utl.cas), '') is not null
+                then
+                    case utl.cas
+                        when '01' then '01ª CAS' when '02' then '02ª CAS'
+                        when '03' then '03ª CAS' when '04' then '04ª CAS'
+                        when '05' then '05ª CAS' when '06' then '06ª CAS'
+                        when '07' then '07ª CAS' when '08' then '08ª CAS'
+                        when '09' then '09ª CAS' when '10' then '10ª CAS'
+                    end
+            else nullif(trim(utl_norm.cas), '')
+        end
+    ) as cas,
+    case when en.condicao_cadastro like '%Desatualizado%' then 'Desatualizado' else 'Atualizado' end as condicao_cadastro_cadun,
+    regexp_replace(doc_rf.cpf, r'(\d{3})(\d{3})(\d{3})(\d{2})', r'\1.\2.\3-\4') as cpf_rf_cadun,
+    concat(
+        '55',
+        tel.contato_ddd,
+        case
+            when length(tel.contato_telefone) = 8 and substr(tel.contato_telefone, 1, 1) in ('2', '3', '4', '5') then tel.contato_telefone
+            when length(tel.contato_telefone) = 8 and substr(tel.contato_telefone, 1, 1) not in ('6', '7', '8', '9') then concat('9', tel.contato_telefone)
+            when length(tel.contato_telefone) = 9 and substr(tel.contato_telefone, 1, 1) = '9' then tel.contato_telefone
+        end
+    ) as telefone_cadun,
+    (select max(rp.data_particao) from {{ ref('raw_identificacao_primeira_pessoa') }} as rp) as data_particao,
+    (select max(rp2.data_particao) from {{ ref('raw_identificacao_primeira_pessoa') }} as rp2) as data_base_cadunico
 from membros as m
 left join rf on m.id_familia = rf.id_familia
 left join doc on m.id_membro_familia = doc.id_membro_familia
