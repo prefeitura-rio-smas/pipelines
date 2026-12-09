@@ -15,8 +15,9 @@ models:
       Evoluções não canceladas incluem registros sem formulário, com descrição legível.
       No cadastro, campos escalares são STRING com ausência como ''; no CREAS e alta, ausência é NULL. Bairro e raça/cor nulos
       recebem NÃO INFORMADO e idade_faixa sem nascimento válido recebe Não Informado.
-      As exceções de tipo incluem datas do desligamento PAI, usuario.idade,
-      INT64 com NULL sem nascimento válido, e as quantidades totais e por serviço, INT64 com zero sem registros.
+      As exceções de tipo incluem datas do desligamento PAI, datas do PAEFI em creas (paefi_data_inclusao e
+      paefi_data_desligamento como DATE), usuario.idade, INT64 com NULL sem nascimento válido, e as quantidades
+      totais e por serviço, INT64 com zero sem registros.
       STRUCTs ausentes têm campos vazios e listas sem registros são []. Não são
       criados itens para simular ausência. As chaves e os tipos originais permanecem
       nos intermediários; a saída apresenta nomes de unidades associados a cada serviço.
@@ -49,7 +50,10 @@ models:
       - name: usuario.raca_cor
         description: Raça/cor traduzida do cadastro atual; NÃO INFORMADO quando nula.
       - name: creas
-        description: Perfil consolidado de Média Complexidade (MSE, PETI, PAEFI e Penas Alternativas) por unidade.
+        description: |
+          Perfil consolidado de Média Complexidade (MSE, PETI, PAEFI e Penas Alternativas) por unidade.
+          paefi_data_inclusao e paefi_data_desligamento são DATE oriundos de vínculos familiares ativos;
+          paefi_motivo_desligamento segue a evolução individual do cidadão (sem propagação entre membros).
       - name: alta_complexidade
         description: |
           Ciclo da unidade da linha. Prioriza o ciclo sem saída e, na ausência, seleciona o mais recente.

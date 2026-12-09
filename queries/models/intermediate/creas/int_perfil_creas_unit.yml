@@ -115,7 +115,7 @@ unit_tests:
         format: sql
         rows: |
           select id_usuario
-          from unnest([10, 11, 12, 13]) as id_usuario
+          from unnest([10, 11, 12, 13, 14, 15, 16]) as id_usuario
       - input: ref('int_familias')
         format: sql
         rows: |
@@ -198,13 +198,65 @@ unit_tests:
                   13,
                   date '2026-01-10',
                   'CREAS - MSE - RETORNO',
-                  [struct('Em caso de cumprimento de MSE, qual o status?' as label, 'Extinta' as valor)]
+                  [
+                      struct('Em caso de cumprimento de MSE, qual o status?' as label, 'Extinta' as valor),
+                      struct('Data do desligamento' as label, '10/01/2026' as valor),
+                      struct('Motivo do desligamento' as label, 'Cumprimento' as valor)
+                  ]
               ),
               (
                   13,
                   date '2026-04-01',
                   'CREAS - MSE - Medidas Socioeducativas',
-                  [struct('Em caso de cumprimento de MSE, qual o status?' as label, 'Cumprindo LA' as valor)]
+                  [
+                      struct('Data de inclusão no MSE' as label, '01/04/2026' as valor),
+                      struct('Em caso de cumprimento de MSE, qual o status?' as label, 'Cumprindo LA' as valor)
+                  ]
+              ),
+              (
+                  14,
+                  date '2026-02-01',
+                  'CREAS - MSE - Medidas Socioeducativas',
+                  [struct('Data de inclusão no MSE' as label, '01/02/2026' as valor)]
+              ),
+              (
+                  14,
+                  date '2026-02-15',
+                  'CREAS - MSE - RETORNO',
+                  [
+                      struct('Data do desligamento' as label, '15/02/2026' as valor),
+                      struct('Motivo do desligamento' as label, 'Cumprimento' as valor)
+                  ]
+              ),
+              (
+                  14,
+                  date '2026-02-20',
+                  'CREAS - MSE - RETORNO',
+                  array<struct<label string, valor string>>[]
+              ),
+              (
+                  15,
+                  date '2026-01-15',
+                  'CREAS - PETI - DESLIGAMENTO - Programa de Erradicação do Trabalho Infantil',
+                  [struct('Data do desligamento do PETI' as label, '15/01/2026' as valor)]
+              ),
+              (
+                  15,
+                  date '2026-03-01',
+                  'CREAS - Adolescente em trabalho não regulamentado e PETI - Programa de Erradicação do Trabalho Infantil',
+                  [struct('Data da inclusão no PETI' as label, '01/03/2026' as valor)]
+              ),
+              (
+                  16,
+                  date '2026-02-01',
+                  'CREAS - Penas e Medidas Alternativas',
+                  [struct('Data de início da prestação de serviços' as label, '01/02/2026' as valor)]
+              ),
+              (
+                  16,
+                  date '2026-02-10',
+                  'CREAS - Penas e Medidas Alternativas',
+                  [struct('Data do desligamento' as label, '15/01/2026' as valor)]
               )
           ]) with offset as posicao
     expect:
@@ -271,13 +323,65 @@ unit_tests:
                     13,
                     date '2026-01-10',
                     'CREAS - MSE - RETORNO',
-                    [struct('Em caso de cumprimento de MSE, qual o status?' as label, 'Extinta' as valor)]
+                    [
+                        struct('Em caso de cumprimento de MSE, qual o status?' as label, 'Extinta' as valor),
+                        struct('Data do desligamento' as label, '10/01/2026' as valor),
+                        struct('Motivo do desligamento' as label, 'Cumprimento' as valor)
+                    ]
                 ),
                 (
                     13,
                     date '2026-04-01',
                     'CREAS - MSE - Medidas Socioeducativas',
-                    [struct('Em caso de cumprimento de MSE, qual o status?' as label, 'Cumprindo LA' as valor)]
+                    [
+                        struct('Data de inclusão no MSE' as label, '01/04/2026' as valor),
+                        struct('Em caso de cumprimento de MSE, qual o status?' as label, 'Cumprindo LA' as valor)
+                    ]
+                ),
+                (
+                    14,
+                    date '2026-02-01',
+                    'CREAS - MSE - Medidas Socioeducativas',
+                    [struct('Data de inclusão no MSE' as label, '01/02/2026' as valor)]
+                ),
+                (
+                    14,
+                    date '2026-02-15',
+                    'CREAS - MSE - RETORNO',
+                    [
+                        struct('Data do desligamento' as label, '15/02/2026' as valor),
+                        struct('Motivo do desligamento' as label, 'Cumprimento' as valor)
+                    ]
+                ),
+                (
+                    14,
+                    date '2026-02-20',
+                    'CREAS - MSE - RETORNO',
+                    array<struct<label string, valor string>>[]
+                ),
+                (
+                    15,
+                    date '2026-01-15',
+                    'CREAS - PETI - DESLIGAMENTO - Programa de Erradicação do Trabalho Infantil',
+                    [struct('Data do desligamento do PETI' as label, '15/01/2026' as valor)]
+                ),
+                (
+                    15,
+                    date '2026-03-01',
+                    'CREAS - Adolescente em trabalho não regulamentado e PETI - Programa de Erradicação do Trabalho Infantil',
+                    [struct('Data da inclusão no PETI' as label, '01/03/2026' as valor)]
+                ),
+                (
+                    16,
+                    date '2026-02-01',
+                    'CREAS - Penas e Medidas Alternativas',
+                    [struct('Data de início da prestação de serviços' as label, '01/02/2026' as valor)]
+                ),
+                (
+                    16,
+                    date '2026-02-10',
+                    'CREAS - Penas e Medidas Alternativas',
+                    [struct('Data do desligamento' as label, '15/01/2026' as valor)]
                 )
             ]) with offset as posicao
             group by id_usuario
@@ -287,14 +391,14 @@ unit_tests:
             [struct(
                 20 as id_unidade,
                 struct(
-                    cast(null as string) as mse_data_inclusao,
+                    mse_inclusao as mse_data_inclusao,
                     cast(null as string) as mse_medida_aplicada,
                     mse_status,
                     cast(null as string) as mse_tipo_ato_infracional,
                     mse_adolescente_em_reinfracao,
-                    cast(null as string) as mse_data_desligamento,
-                    cast(null as string) as mse_motivo_desligamento,
-                    cast(null as string) as peti_data_inclusao,
+                    mse_desligamento as mse_data_desligamento,
+                    mse_motivo as mse_motivo_desligamento,
+                    peti_inclusao as peti_data_inclusao,
                     cast(null as string) as peti_data_desligamento,
                     cast(null as date) as paefi_data_inclusao,
                     cast(null as date) as paefi_data_desligamento,
@@ -305,9 +409,139 @@ unit_tests:
             )] as registros,
             struct(id_usuario, formularios as historico) as perfil_geral
         from unnest([
-            struct(10 as id_usuario, cast(null as string) as mse_status, cast(null as string) as mse_adolescente_em_reinfracao, '10/02/2026' as pa_inicio, cast(null as string) as pa_desligamento),
-            (11, null, null, '10/01/2026', '15/02/2026'),
-            (12, 'Extinta', 'Sim', null, null),
-            (13, 'Cumprindo LA', null, null, null)
+            struct(
+                10 as id_usuario,
+                cast(null as string) as mse_inclusao,
+                cast(null as string) as mse_status,
+                cast(null as string) as mse_adolescente_em_reinfracao,
+                cast(null as string) as mse_desligamento,
+                cast(null as string) as mse_motivo,
+                cast(null as string) as peti_inclusao,
+                '10/02/2026' as pa_inicio,
+                cast(null as string) as pa_desligamento
+            ),
+            (11, null, null, null, null, null, null, '10/01/2026', '15/02/2026'),
+            (12, null, 'Extinta', 'Sim', null, null, null, null, null),
+            (13, '01/04/2026', 'Cumprindo LA', null, null, null, null, null, null),
+            (14, '01/02/2026', null, null, '15/02/2026', 'Cumprimento', null, null, null),
+            (15, null, null, null, null, null, '01/03/2026', null, null),
+            (16, null, null, null, null, null, null, '01/02/2026', null)
         ])
         inner join historico using (id_usuario)
+
+  - name: paefi_prioriza_ativo_preserva_sem_formulario_e_unidade_nula
+    model: int_perfil_creas
+    given:
+      - input: ref('dim_usuarios')
+        format: sql
+        rows: |
+          select id_usuario
+          from unnest([20, 21]) as id_usuario
+      - input: ref('int_familias')
+        format: sql
+        rows: |
+          select
+              id_usuario + 100 as id_familia,
+              [struct(id_usuario, date '2025-01-01' as data_entrada, true as is_atual)] as membros
+          from unnest([20, 21]) as id_usuario
+      - input: ref('int_servicos_agregados')
+        format: sql
+        rows: |
+          select
+              120 as id_familia,
+              [
+                  struct(
+                      'PAEFI' as nome_servico_socioassistencial,
+                      30 as id_unidade,
+                      date '2025-01-10' as data_cadastro,
+                      cast(null as date) as data_cancelamento
+                  ),
+                  struct(
+                      'PAEFI' as nome_servico_socioassistencial,
+                      30 as id_unidade,
+                      date '2025-06-01' as data_cadastro,
+                      date '2025-06-02' as data_cancelamento
+                  )
+              ] as servicos_historico
+          union all
+          select
+              121 as id_familia,
+              [
+                  struct(
+                      'PAEFI' as nome_servico_socioassistencial,
+                      cast(null as int64) as id_unidade,
+                      date '2026-01-10' as data_cadastro,
+                      date '2026-02-10' as data_cancelamento
+                  )
+              ] as servicos_historico
+      - input: ref('int_formularios')
+        format: sql
+        rows: |
+          select
+              21 as id_usuario,
+              cast(null as int64) as id_unidade,
+              121 as id_familia,
+              1 as id_evolucao,
+              'u:1' as id_evolucao_modulo,
+              datetime(date '2026-02-05') as data_evolucao,
+              date '2026-02-05' as data_ocorrencia,
+              'formulario' as origem_data_ocorrencia,
+              'CREAS - PAEFI - RETORNO - Plano de Acompanhamento Familiar' as titulo_formulario,
+              [struct('Motivos do desligamento' as label, 'Motivo sem unidade' as valor)] as campos
+    expect:
+      format: sql
+      rows: |
+        with historico as (
+            select
+                21 as id_usuario,
+                [struct(
+                    cast(null as int64) as id_unidade,
+                    121 as id_familia,
+                    1 as id_evolucao,
+                    'u:1' as id_evolucao_modulo,
+                    datetime(date '2026-02-05') as data_evolucao,
+                    date '2026-02-05' as data_ocorrencia,
+                    'formulario' as origem_data_ocorrencia,
+                    'CREAS - PAEFI - RETORNO - Plano de Acompanhamento Familiar' as titulo_formulario,
+                    [struct('Motivos do desligamento' as label, 'Motivo sem unidade' as valor)] as campos
+                )] as formularios
+        )
+        select
+            cast(id_usuario as string) as id_usuario,
+            [struct(
+                id_unidade,
+                struct(
+                    cast(null as string) as mse_data_inclusao,
+                    cast(null as string) as mse_medida_aplicada,
+                    cast(null as string) as mse_status,
+                    cast(null as string) as mse_tipo_ato_infracional,
+                    cast(null as string) as mse_adolescente_em_reinfracao,
+                    cast(null as string) as mse_data_desligamento,
+                    cast(null as string) as mse_motivo_desligamento,
+                    cast(null as string) as peti_data_inclusao,
+                    cast(null as string) as peti_data_desligamento,
+                    paefi_inclusao as paefi_data_inclusao,
+                    paefi_desligamento as paefi_data_desligamento,
+                    paefi_motivo as paefi_motivo_desligamento,
+                    cast(null as string) as penas_alternativas_data_inicio,
+                    cast(null as string) as penas_alternativas_data_desligamento
+                ) as creas
+            )] as registros,
+            struct(id_usuario, coalesce(formularios, []) as historico) as perfil_geral
+        from unnest([
+            struct(
+                20 as id_usuario,
+                30 as id_unidade,
+                date '2025-01-10' as paefi_inclusao,
+                cast(null as date) as paefi_desligamento,
+                cast(null as string) as paefi_motivo
+            ),
+            (
+                21,
+                cast(null as int64),
+                date '2026-01-10',
+                date '2026-02-10',
+                'Motivo sem unidade'
+            )
+        ])
+        left join historico using (id_usuario)

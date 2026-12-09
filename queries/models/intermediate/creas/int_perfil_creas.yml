@@ -1,7 +1,14 @@
 version: 2
 models:
   - name: int_perfil_creas
-    description: Histórico de formulários CREAS e serviço PAEFI por cidadão, com perfis consolidados por unidade.
+    description: |
+      Histórico de formulários CREAS e serviço PAEFI por cidadão, com perfis consolidados por unidade.
+      Datas do PAEFI vêm de int_familias (membros ativos com responsável cadastrado em int_usuarios) +
+      int_servicos_agregados, priorizando a família atual e episódio vigente (data_cancelamento is null).
+      O motivo de desligamento do PAEFI vem da evolução CREAS - PAEFI - RETORNO vinculada ao cidadão
+      (não propagada aos demais membros da família) e compatível com o episódio selecionado.
+      Desligamentos de MSE, PETI e Penas Alternativas aplicam guarda de episódio contra inclusões posteriores
+      e ignoram formulários de retorno em branco.
     columns:
       - name: id_usuario
         data_tests:
