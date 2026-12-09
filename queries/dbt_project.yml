@@ -10,6 +10,9 @@ vars:
   # de alterá-los; ficam centralizados aqui para não ficarem hardcoded na mart.
   corte_extrema_pobreza: 218
   id_vulnerabilidade_descumprimento_condicionalidades: 1
+  # Recorte de membros do Meta AR CPF: base do CadÚnico de setembro/2026.
+  # Para ampliar o recorte no futuro, altere apenas este parâmetro.
+  data_corte_membros: "2026-09-30"
 
 seeds:
   queries:
@@ -25,19 +28,27 @@ models:
       +materialized: view
       +schema: "{{ 'raw' if target.name == 'prod' else 'gerenciamento__dbt' }}"
 
+      arcgis:
+        +schema: "{{ 'pic_meta_ar_cpf_test' if target.name == 'test' else ('raw' if target.name == 'prod' else 'gerenciamento__dbt') }}"
+
+      iplan:
+        +schema: "{{ 'pic_meta_ar_cpf_test' if target.name == 'test' else ('raw' if target.name == 'prod' else 'gerenciamento__dbt') }}"
+
       cadunico:
         +materialized: table
         +tags: ["weekly"]
 
     intermediate:
       +materialized: ephemeral
-      core:
-        # Somente modelos int_: lógica das entidades conformadas (sem surrogate key).
-        # As dimensões/fatos finais ficam em marts/core/{dimensions,facts}.
-        +materialized: table
-        +schema: "{{ 'core' if target.name == 'prod' else 'gerenciamento__dbt' }}"
+      pequenos_cariocas:
+        cartao_pic:
+          +materialized: table
+          +schema: "{{ 'core' if target.name == 'prod' else 'gerenciamento__dbt' }}"
+        meta_ar_cpf:
+          +materialized: ephemeral
+          +tags: ["meta_ar_cpf"]
 
-      cartao_pic:
+      core:
         +materialized: table
         +schema: "{{ 'core' if target.name == 'prod' else 'gerenciamento__dbt' }}"
 
@@ -48,36 +59,24 @@ models:
       +materialized: table
       +schema: "{{ 'marts' if target.name == 'prod' else 'relatorio' }}"
 
-      prontuario_eletronico:
-        +schema: "{{ var('prontuario_schema', 'relatorio') }}"
-        +tags: ["daily", "planilha_unificada"]
-
       core:
-        # Star schema conformado: dims em dimensions/ e fatos em facts/ (thin
-        # sobre os int_ de intermediate/core, com surrogate keys).
         dimensions:
           +schema: "{{ 'core' if target.name == 'prod' else 'gerenciamento__dbt' }}"
         facts:
           +schema: "{{ 'core' if target.name == 'prod' else 'gerenciamento__dbt' }}"
 
-      abordagem:
-        # Destino final: rj-smas.abordagem.abordagem (prod). Em dev/CI o macro
-        # generate_schema_name resolve para relatorio / ci_<PR>__<SHA>.
-        +schema: "{{ 'abordagem' if target.name == 'prod' else 'relatorio' }}"
-
       cadunico:
         prontuario_eletronico:
           +schema: "{{ 'prontuario_eletronico' if target.name == 'prod' else 'relatorio' }}"
 
-      cartao_pic:
-        +schema: "{{ 'cartao_pic' if target.name == 'prod' else 'relatorio' }}"
-
-        operacao:
-          +schema: pic
-          +tags: ["controle_cas"]
-
+      pequenos_cariocas:
+        cartao_pic:
+          +schema: "{{ 'cartao_pic' if target.name == 'prod' else 'relatorio' }}"
+          operacao:
+            +schema: pic
+            +tags: ["controle_cas"]
         meta_ar_cpf:
-          +schema: "{{ 'pequenos_cariocas' if target.name == 'prod' else 'pic' }}"
+          +schema: "{{ 'pic_meta_ar_cpf_test' if target.name == 'test' else ('pequenos_cariocas' if target.name == 'prod' else 'pic') }}"
           +tags: ["meta_ar_cpf"]
 
       atividades:
@@ -88,6 +87,9 @@ models:
 
       rma_cras:
         +tags: ["monthly"]
+
+      centro_pop:
+        +tags: ["daily"]
 
       poc_paif:
         +materialized: table

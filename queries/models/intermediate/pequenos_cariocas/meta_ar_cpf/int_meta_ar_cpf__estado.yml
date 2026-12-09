@@ -1,0 +1,19 @@
+version: 2
+
+models:
+  - name: int_meta_ar_cpf__estado
+    description: "Estado do membro (ativo/inativo), com data_entrada, data_saida e data_ingresso. Base do mart e do delta."
+    columns:
+      - name: id_membro_familia
+        tests: [not_null, unique]
+      - name: data_particao
+        tests: [not_null]
+      - name: status_monitoramento_cpf
+        description: "ativo/inativo, derivado do status do PIC."
+        tests: [not_null]
+      - name: data_entrada
+        description: "Primeira aparição no estado."
+      - name: data_saida
+        description: "Primeira partição em que o membro ficou inativo; nula se ativo."
+      - name: data_ingresso
+        description: "Ingresso no Programa."

@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: int_meta_ar_cpf__iplan
+    description: "Fatia iplan/PIC: endpoint do app, participantes e protocolo de CPF. Uma linha por membro."
+    columns:
+      - name: id_membro_familia
+        tests: [not_null, unique]
+      - name: status
+        description: "Status do programa no PIC (Ativo/Inativo)."
+      - name: situacao
+        description: "Situação do app (Irregular/Regular/Atenção)."
+      - name: status_inativo_motivo
+        description: "Motivo do status inativo no PIC."
+      - name: data_ingresso
+        description: "Ingresso no Programa."
+      - name: protocolo_status
+        description: "Status do protocolo de CPF."
