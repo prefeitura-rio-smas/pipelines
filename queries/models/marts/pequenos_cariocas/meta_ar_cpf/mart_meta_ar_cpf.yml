@@ -4,14 +4,21 @@ models:
   - name: mart_meta_ar_cpf
     description: >
       Estado do produto Meta AR CPF: participantes do recorte (ativos e inativos)
-      com o mesmo schema do layer. O `int_meta_ar_cpf__sem_cpf` é o recorte do
-      indicador (P1).
+      com o mesmo schema do layer. Histórico por partição (cursor): a foto
+      atual é `max(data_particao)`; consumidores devem filtrar a maior
+      partição. O `int_meta_ar_cpf__sem_cpf` é o recorte do indicador (P1).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - id_membro_familia
+            - data_particao
+          name: unique_mart_membro_particao
     columns:
       - name: id_membro_familia
-        description: "Chave da pessoa no CadÚnico/PIC."
-        tests: [not_null, unique]
+        description: "Chave da pessoa no CadÚnico/PIC. Única dentro de uma partição."
+        tests: [not_null]
       - name: data_particao
-        description: "Partição da rodada."
+        description: "Cursor do histórico: partição da base do CadÚnico (foto atual = max)."
         tests: [not_null]
       - name: status_monitoramento_cpf
         description: "ativo/inativo no monitoramento."
