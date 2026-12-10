@@ -23,9 +23,7 @@ with atendimentos_por_usuario as (
             order by pos_evento, pos_profissional
         ) as atendimentos,
         array_agg(distinct nullif(trim(cast(profissional.id_familia_referencia as string)), '') ignore nulls) as ids_familias_referenciadas
-    from (
-        {{ agrupar_atendimentos() }}
-    ) as p
+    from {{ ref('int_atendimentos_prontuario') }} as p
     cross join unnest(p.atendimentos) as a with offset as pos_evento
     cross join unnest(a.profissionais) as profissional with offset as pos_profissional
     group by p.id_usuario, a.id_unidade
@@ -304,7 +302,7 @@ historico_centro_pop as (
             )
             order by h.mes_referencia desc, h.id_unidade asc
         ) as historico_mensal
-    from {{ ref('int_resumo') }} as h
+    from {{ ref('int_centro_pop_historico_prontuario') }} as h
     group by h.id_usuario, h.id_unidade
 ),
 

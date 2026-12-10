@@ -408,6 +408,82 @@ inconsistencias_paridade_alta as (
         or (id_ciclo is not null and qtd_registros = 0)
         or mes_referencia is distinct from consolidado_ciclo.mes_referencia
         or dias is distinct from consolidado_ciclo.tempo_permanencia_dias
+),
+
+-- 8. Classificação após o ranking, com preservação da ordem e dos dados originais.
+casos_classificacao as (
+    select * from unnest([
+        struct(
+            'recepcao_por_tipo' as caso, 'Recepção - Tutor' as tipo_atendimento_descricao,
+            1 as id_profissional, 'Psicólogo CREAS' as cbo_original, 'Psicólogo' as cbo_esperado,
+            'Atendimento Recepção' as classe_esperada, 'Atendimento Recepção' as classe_evento, 0 as posicao
+        ),
+        struct('recepcao_por_cadastro', 'Busca Ativa', 99, 'Advogado', 'Advogado', 'Atendimento Recepção', 'Atendimento Recepção', 0),
+        struct('recepcao_por_cbo', 'CadÚnico - Busca Ativa', 2, '  Orientador Social CREAS  ', 'Orientador social', 'Atendimento Recepção', 'Atendimento Recepção', 0),
+        struct('advogado_centro_pop', 'CadÚnico', 3, 'Advogado CENTRO POP', 'Advogado', 'Atendimento Técnico', 'Atendimento Técnico', 0),
+        struct('busca_ativa', 'Busca Ativa', 4, 'Assistente Social CREAS', 'Assistente social', 'Outros Atendimentos', 'Outros Atendimentos', 0),
+        struct('tutor_por_tipo', 'Acompanhamento Tutor', 5, 'Pedagogo', 'Pedagogo', 'Outros Atendimentos', 'Outros Atendimentos', 0),
+        struct('tutor_por_cbo', 'Atendimento', 6, 'Tutor Social', 'Tutor', 'Outros Atendimentos', 'Outros Atendimentos', 0),
+        struct('entrevistador', 'CadÚnico', 7, 'Entrevistador Social', 'Entrevistador social', 'Outros Atendimentos', 'Outros Atendimentos', 0),
+        struct('ocupacao_ausente', cast(null as string), cast(null as int64), cast(null as string), null, 'Outros Atendimentos', 'Outros Atendimentos', 0),
+        struct('cbo_sem_de_para', 'Atendimento', 8, '  Enfermagem  ', '  Enfermagem  ', 'Outros Atendimentos', 'Outros Atendimentos', 0),
+        struct('historico_compartilhado', 'CadÚnico', 12, 'Educador social CENTRO POP', 'Educador social', 'Atendimento Recepção', 'Atendimento Recepção', 0),
+        struct('historico_compartilhado', 'CadÚnico', 9, 'Psicólogo', 'Psicólogo', 'Atendimento Técnico', 'Atendimento Recepção', 1),
+        struct('historico_compartilhado', 'CadÚnico', 10, 'Entrevistador Social', 'Entrevistador social', 'Outros Atendimentos', 'Atendimento Recepção', 2),
+        struct('tecnico_e_outros', 'Atendimento', 11, 'Tutor Social', 'Tutor', 'Outros Atendimentos', 'Atendimento Técnico', 0),
+        struct('tecnico_e_outros', 'Atendimento', 10, 'Assistente social', 'Assistente social', 'Atendimento Técnico', 'Atendimento Técnico', 1)
+    ])
+),
+
+atendimentos_classificacao as (
+    select
+        caso,
+        tipo_atendimento_descricao,
+        classe_evento,
+        array_agg(struct(
+            id_profissional,
+            'CADASTRANTE' as nome_profissional,
+            cbo_original as cbo_principal_descricao,
+            'CBO legado' as profissional_cbo,
+            'Classificação legada' as classificacao_atendimento
+        ) order by posicao) as profissionais,
+        array_agg(struct(
+            id_profissional,
+            'CADASTRANTE' as nome_profissional,
+            cbo_original as cbo_principal_descricao,
+            cbo_esperado as profissional_cbo,
+            classe_esperada as classificacao_atendimento
+        ) order by posicao) as profissionais_esperados
+    from casos_classificacao
+    group by caso, tipo_atendimento_descricao, classe_evento
+),
+
+arrays_classificacao as (
+    select
+        array_agg(struct(
+            caso,
+            tipo_atendimento_descricao,
+            'Classificação legada' as classificacao_atendimento,
+            profissionais
+        ) order by caso) as atendimentos,
+        array_agg(struct(
+            caso,
+            tipo_atendimento_descricao,
+            classe_evento as classificacao_atendimento,
+            profissionais_esperados as profissionais
+        ) order by caso) as esperados
+    from atendimentos_classificacao
+),
+
+falhas_classificacao as (
+    select
+        'classificacao_atendimentos_prontuario' as tipo_validacao,
+        'casos_sinteticos' as identificador,
+        'Classificação, CBO, cardinalidade, dados originais ou ordem divergente' as motivo
+    from arrays_classificacao as a
+    where
+        to_json_string({{ classificar_atendimentos_prontuario('a.atendimentos', '[99]') }})
+        is distinct from to_json_string(a.esperados)
 )
 
 select
@@ -451,3 +527,10 @@ select
     identificador,
     motivo
 from inconsistencias_paridade_alta
+
+union all
+select
+    tipo_validacao,
+    identificador,
+    motivo
+from falhas_classificacao
