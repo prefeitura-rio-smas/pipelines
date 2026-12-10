@@ -418,8 +418,7 @@ acolhimentos_ciclos_por_unidade as (
                 if(h.data_saida is null, 0, 1), h.data_entrada desc nulls last,
                 h.id_ciclo desc, to_json_string(h) desc
             limit 1
-        )[offset(0)] as ultimo_ciclo,
-        array_agg(h order by h.data_entrada, h.id_ciclo) as registros
+        )[offset(0)] as ultimo_ciclo
     from {{ ref('alta_complexidade') }} as p
     cross join unnest(p.historico) as h
     group by p.id_usuario, h.id_unidade
@@ -446,7 +445,6 @@ acolhimentos_por_unidade as (
         c.flag_uso_substancias_psicoativas,
         c.drogas,
         c.ultimo_ciclo,
-        c.registros,
         coalesce(hm.historico_mensal, []) as historico_mensal
     from acolhimentos_ciclos_por_unidade as c
     left join acolhimentos_mensais_por_unidade as hm
@@ -800,7 +798,6 @@ select
         coalesce(perfil_alta.flag_uso_substancias_psicoativas, 'Não informado') as flag_droga,
         coalesce(perfil_alta.drogas, []) as drogas,
         perfil_alta.ultimo_ciclo.mes_referencia,
-        coalesce(perfil_alta.registros, []) as registros,
         coalesce(perfil_alta.historico_mensal, []) as historico_mensal
     ) as alta_complexidade
 from {{ ref('dim_usuarios') }} as p

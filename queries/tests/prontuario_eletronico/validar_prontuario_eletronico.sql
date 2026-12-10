@@ -10,7 +10,7 @@
 with
 -- 1. Isolamento de unidades nas listas aninhadas e no ciclo selecionado
 inconsistencias_unidades as (
-    {% for lista in ['projetos_sociais', 'atendimentos.registros', 'evolucoes.registros', 'centro_pop.registros', 'centro_pop.historico_mensal', 'creas.registros', 'alta_complexidade.registros'] %}
+    {% for lista in ['projetos_sociais', 'atendimentos.registros', 'evolucoes.registros', 'centro_pop.registros', 'centro_pop.historico_mensal', 'creas.registros'] %}
         select
             'unidade_inconsistente_{{ lista }}' as tipo_validacao,
             cast(p.usuario.id_usuario as string) as identificador,
@@ -251,13 +251,6 @@ inconsistencias_traducoes_alta as (
     where length(trim(coalesce(p.alta_complexidade.motivo_saida, ''))) = 1
     union all
     select
-        'motivo_saida_registro_prontuario_sem_traducao' as tipo_validacao,
-        concat(p.id_usuario_unidade, ':', cast(r.id_ciclo as string)) as identificador,
-        concat('motivo_saida=', r.motivo_saida) as motivo
-    from {{ ref('prontuario_eletronico') }} as p, unnest(p.alta_complexidade.registros) as r
-    where length(trim(coalesce(r.motivo_saida, ''))) = 1
-    union all
-    select
         'motivo_saida_registro_sem_traducao' as tipo_validacao,
         concat(cast(p.id_usuario as string), ':', cast(r.id_ciclo as string)) as identificador,
         concat('motivo_saida=', r.motivo_saida) as motivo
@@ -314,15 +307,15 @@ alta_permanencia_publicada as (
 
 alta_ciclos_publicados as (
     select
-        p.id_usuario,
-        p.id_unidade,
         r.id_ciclo,
+        cast(p.id_usuario as string) as id_usuario,
+        coalesce(cast(r.id_unidade as string), '') as id_unidade,
         count(*) as registros,
         max(r.mes_referencia) as mes_referencia,
         max(r.tempo_permanencia_dias) as dias
-    from {{ ref('prontuario_eletronico') }} as p
-    cross join unnest(p.alta_complexidade.registros) as r
-    group by p.id_usuario, p.id_unidade, r.id_ciclo
+    from {{ ref('alta_complexidade') }} as p
+    cross join unnest(p.registros) as r
+    group by p.id_usuario, r.id_unidade, r.id_ciclo
 ),
 
 alta_resumo as (
@@ -332,7 +325,7 @@ alta_resumo as (
         p.alta_complexidade.id_ciclo,
         p.alta_complexidade.mes_referencia,
         p.alta_complexidade.tempo_permanencia_dias as dias,
-        array_length(p.alta_complexidade.registros) as qtd_registros,
+        array_length(p.alta_complexidade.historico_mensal) as qtd_meses,
         (
             select as struct
                 max(m.mes_referencia) as mes_referencia,
@@ -400,12 +393,12 @@ inconsistencias_paridade_alta as (
             ' vs dias_publicados=', coalesce(cast(dias as string), 'NULL'),
             ' | mes_esperado=', coalesce(cast(consolidado_ciclo.mes_referencia as string), 'NULL'),
             ' vs mes_publicado=', coalesce(cast(mes_referencia as string), 'NULL'),
-            ' | qtd_registros=', cast(qtd_registros as string)
+            ' | qtd_meses=', cast(qtd_meses as string)
         ) as motivo
     from alta_resumo
     where
-        (id_ciclo is null and qtd_registros > 0)
-        or (id_ciclo is not null and qtd_registros = 0)
+        (id_ciclo is null and qtd_meses > 0)
+        or (id_ciclo is not null and qtd_meses = 0)
         or mes_referencia is distinct from consolidado_ciclo.mes_referencia
         or dias is distinct from consolidado_ciclo.tempo_permanencia_dias
 ),
