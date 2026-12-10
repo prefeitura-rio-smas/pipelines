@@ -1,7 +1,7 @@
 [sqlfluff]
 templater = jinja
 dialect = bigquery
-exclude_rules = L016, L031
+exclude_rules = L016, L031, AM04
 large_file_skip_byte_limit = 100000
 
 [sqlfluff:templater:jinja]

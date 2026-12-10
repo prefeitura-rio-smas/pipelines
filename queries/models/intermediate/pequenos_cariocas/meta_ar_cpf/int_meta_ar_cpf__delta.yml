@@ -1,0 +1,20 @@
+version: 2
+
+sources:
+  - name: pequenos_cariocas
+    database: rj-smas
+    schema: pequenos_cariocas
+    tables:
+      - name: crosswalk_meta_acordo_resultados_cpf
+      - name: meta_ar_cpf_cas_override
+
+models:
+  - name: int_meta_ar_cpf__delta
+    description: "Diff entre o estado (ativo/inativo) e o layer do ArcGIS, campo a campo. Base do payload de updates."
+    columns:
+      - name: objectid
+        tests: [not_null]
+      - name: id_membro_familia
+        tests: [not_null]
+      - name: has_delta
+        description: "True quando algum campo do P1 difere do layer."

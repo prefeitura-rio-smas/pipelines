@@ -1,0 +1,65 @@
+version: 2
+
+sources:
+  - name: arcgis_raw
+    description: "Feature Services do ArcGIS (SIURB) carregados pelos flows de extração."
+    database: "{{ target.project }}"
+    schema: arcgis_raw
+    tables:
+      - name: meta_ar_cpf_raw
+        description: "Crosswalk Meta AR CPF (ArcGIS) — usada pelo raw_meta_ar_cpf."
+
+models:
+  - name: raw_meta_ar_cpf
+    description: "Layer pic_meta_ar_cpf normalizado: datas clássicas convertidas e campos do operador preservados."
+    columns:
+      - name: objectid
+        tests: [not_null, unique]
+      - name: id_membro_familia
+        tests: [not_null]
+      - name: sexo
+        description: "Sexo."
+      - name: idade
+        description: "Idade (string no layer)."
+      - name: subprefeitura
+        description: "Subprefeitura."
+      - name: regiao_administrativa
+        description: "Região administrativa."
+      - name: grupo
+        description: "Grupo do PIC."
+      - name: grupo_detalhado
+        description: "Grupo detalhado do PIC."
+      - name: protocolo_secretaria
+        description: "Secretaria do protocolo de CPF."
+      - name: protocolo_id
+        description: "ID do protocolo de CPF."
+      - name: protocolo_descricao
+        description: "Descrição do protocolo de CPF."
+      - name: data_entrada
+        description: "Primeira aparição no gap."
+      - name: data_saida
+        description: "Saída do gap."
+      - name: data_ingresso
+        description: "Ingresso no Programa."
+      - name: data_particao_cadun
+        description: "Base do CadÚnico."
+      - name: data_atualizacao_cadun
+        description: "Atualização do CadÚnico."
+      - name: protocolo_data_referencia
+        description: "Referência do protocolo de CPF."
+      - name: nascimento_data
+        description: "Nascimento."
+      - name: status
+        description: "Status do programa."
+      - name: status_monitoramento_cpf
+        description: "Status de monitoramento no layer."
+      - name: cpf_pic
+        description: "CPF do app/PIC."
+      - name: cpf_cadun
+        description: "CPF do CadÚnico."
+      - name: cas
+        description: "CAS."
+      - name: protocolo_status
+        description: "Status do protocolo de CPF."
+      - name: timestamp_captura
+        description: "Captura do extract horário."

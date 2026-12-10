@@ -1,0 +1,10 @@
+version: 2
+
+models:
+  - name: int_meta_ar_cpf__membros
+    description: "Foto do CadÚnico no corte (`data_corte_membros`): membros cadastrados, uma linha por `id_membro_familia`."
+    columns:
+      - name: id_membro_familia
+        tests: [not_null, unique]
+      - name: id_familia
+        tests: [not_null]

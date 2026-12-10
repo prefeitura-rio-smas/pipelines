@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: int_meta_ar_cpf__estado
+    description: >
+      Estado do membro (ativo/inativo), com data_entrada, data_saida e
+      data_ingresso. Base do mart e do delta. Histórico por partição (cursor):
+      a foto atual é `max(data_particao)`; partições antigas são histórico.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - id_membro_familia
+            - data_particao
+          name: unique_estado_membro_particao
+    columns:
+      - name: id_membro_familia
+        description: "Chave da pessoa no CadÚnico/PIC. Única dentro de uma partição."
+        tests: [not_null]
+      - name: data_particao
+        description: "Cursor do histórico: partição da base do CadÚnico."
+        tests: [not_null]
+      - name: status_monitoramento_cpf
+        description: "ativo/inativo, derivado do status do PIC."
+        tests: [not_null]
+      - name: data_entrada
+        description: "Primeira aparição no estado."
+      - name: data_saida
+        description: "Primeira partição em que o membro ficou inativo; nula se ativo."
+      - name: data_ingresso
+        description: "Ingresso no Programa."

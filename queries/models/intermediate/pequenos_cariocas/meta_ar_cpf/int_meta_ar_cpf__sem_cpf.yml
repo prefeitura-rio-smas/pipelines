@@ -1,0 +1,19 @@
+version: 2
+
+models:
+  - name: int_meta_ar_cpf__sem_cpf
+    description: "P1 da meta: membro ativo, CadÚnico irregular, protocolo de CPF irregular e sem CPF no PIC."
+    columns:
+      - name: id_membro_familia
+        tests: [not_null, unique]
+      - name: data_ingresso
+        description: "Ingresso no Programa."
+      - name: data_particao
+        description: "Partição de referência."
+        tests: [not_null]
+      - name: cpf_pic
+        description: "CPF do app/PIC."
+      - name: cpf_cadun
+        description: "CPF do CadÚnico."
+      - name: cas
+        description: "CAS."

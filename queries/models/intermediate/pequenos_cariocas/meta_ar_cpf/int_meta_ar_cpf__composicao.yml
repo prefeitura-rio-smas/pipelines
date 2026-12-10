@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: int_meta_ar_cpf__composicao
+    description: "Composição iplan × membros do corte × CadÚnico. Uma linha por membro, sem filtro de status."
+    columns:
+      - name: id_membro_familia
+        tests: [not_null, unique]
+      - name: data_ingresso
+        description: "Ingresso no Programa."
+      - name: data_particao_cadun
+        description: "Base do CadÚnico usada nos atributos."
+      - name: data_base_cadunico
+        description: "Data da base do CadÚnico."
+      - name: data_referencia_participante
+        description: "Data de referência do iplan."
+      - name: status
+        description: "Status do programa no PIC."
+      - name: situacao
+        description: "Situação do app."
+      - name: cpf_pic
+        description: "CPF do app/PIC."
+      - name: cpf_cadun
+        description: "CPF do CadÚnico."
+      - name: cas
+        description: "CAS."
+      - name: protocolo_status
+        description: "Status do protocolo de CPF."
+      - name: data_particao
+        description: "Partição de referência."
+        tests: [not_null]

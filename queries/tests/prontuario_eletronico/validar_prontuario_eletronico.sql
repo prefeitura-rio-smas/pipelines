@@ -260,14 +260,226 @@ inconsistencias_traducoes_alta as (
     select
         'flag_droga_fora_do_dominio' as tipo_validacao,
         p.id_usuario_unidade as identificador,
-        concat('flag_droga=', p.alta_complexidade.flag_droga) as motivo
+        concat('flag_droga=', coalesce(p.alta_complexidade.flag_droga, 'NULL')) as motivo
     from {{ ref('prontuario_eletronico') }} as p
     where
-        p.alta_complexidade.flag_droga is not null
-        and p.alta_complexidade.flag_droga not in ('Sim', 'Não')
+        p.alta_complexidade.flag_droga is null
+        or p.alta_complexidade.flag_droga not in ('Sim', 'Não', 'Não informado')
 ),
 
--- 7. Coerência temporal, paridade e contrato da struct creas
+-- 7. Paridade da Alta Complexidade com mart_acolhimento_diaria
+alta_permanencia_esperada as (
+    select
+        d.seqciclo as id_ciclo,
+        cast(d.seqpac as string) as id_usuario,
+        coalesce(cast(c.id_unidade as string), '') as id_unidade,
+        date_trunc(d.data_referencia, month) as mes_referencia,
+        count(distinct d.data_referencia) as dias
+    from {{ ref('mart_acolhimento_diaria') }} as d
+    left join {{ ref('raw_usuarios_acolhimentos') }} as c
+        on d.seqpac = c.id_usuario and d.seqciclo = c.id_ciclo
+    group by d.seqpac, c.id_unidade, d.seqciclo, mes_referencia
+),
+
+alta_ciclos_esperados as (
+    select
+        id_usuario,
+        id_unidade,
+        id_ciclo,
+        max(mes_referencia) as mes_referencia,
+        sum(dias) as dias
+    from alta_permanencia_esperada
+    group by id_usuario, id_unidade, id_ciclo
+),
+
+alta_permanencia_publicada as (
+    select
+        p.id_usuario,
+        p.id_unidade,
+        m.id_ciclo,
+        m.mes_referencia,
+        count(*) as registros,
+        max(m.tempo_permanencia_dias) as dias
+    from {{ ref('prontuario_eletronico') }} as p
+    cross join unnest(p.alta_complexidade.historico_mensal) as m
+    group by p.id_usuario, p.id_unidade, m.id_ciclo, m.mes_referencia
+),
+
+alta_ciclos_publicados as (
+    select
+        r.id_ciclo,
+        cast(p.id_usuario as string) as id_usuario,
+        coalesce(cast(r.id_unidade as string), '') as id_unidade,
+        count(*) as registros,
+        max(r.mes_referencia) as mes_referencia,
+        max(r.tempo_permanencia_dias) as dias
+    from {{ ref('alta_complexidade') }} as p
+    cross join unnest(p.registros) as r
+    group by p.id_usuario, r.id_unidade, r.id_ciclo
+),
+
+alta_resumo as (
+    select
+        p.id_usuario,
+        p.id_unidade,
+        p.alta_complexidade.id_ciclo,
+        p.alta_complexidade.mes_referencia,
+        p.alta_complexidade.tempo_permanencia_dias as dias,
+        array_length(p.alta_complexidade.historico_mensal) as qtd_meses,
+        (
+            select as struct
+                max(m.mes_referencia) as mes_referencia,
+                sum(m.tempo_permanencia_dias) as tempo_permanencia_dias
+            from unnest(p.alta_complexidade.historico_mensal) as m
+            where m.id_ciclo = p.alta_complexidade.id_ciclo
+        ) as consolidado_ciclo
+    from {{ ref('prontuario_eletronico') }} as p
+),
+
+inconsistencias_paridade_alta as (
+    select
+        'alta_complexidade_historico_mensal' as tipo_validacao,
+        concat(
+            coalesce(e.id_usuario, p.id_usuario), ':',
+            coalesce(e.id_unidade, p.id_unidade), ':',
+            cast(coalesce(e.id_ciclo, p.id_ciclo) as string), ':',
+            cast(coalesce(e.mes_referencia, p.mes_referencia) as string)
+        ) as identificador,
+        concat(
+            'dias_esperados=', coalesce(cast(e.dias as string), 'NULL'),
+            ' vs dias_publicados=', coalesce(cast(p.dias as string), 'NULL'),
+            ' | registros=', coalesce(cast(p.registros as string), 'NULL')
+        ) as motivo
+    from alta_permanencia_esperada as e
+    full join alta_permanencia_publicada as p
+        on
+            e.id_usuario = p.id_usuario
+            and e.id_unidade = p.id_unidade
+            and e.id_ciclo = p.id_ciclo
+            and e.mes_referencia = p.mes_referencia
+    where e.dias is null or p.registros is distinct from 1 or p.dias is distinct from e.dias
+    union all
+    select
+        'alta_complexidade_registros' as tipo_validacao,
+        concat(
+            coalesce(e.id_usuario, p.id_usuario), ':',
+            coalesce(e.id_unidade, p.id_unidade), ':',
+            cast(coalesce(e.id_ciclo, p.id_ciclo) as string)
+        ) as identificador,
+        concat(
+            'dias_esperados=', coalesce(cast(e.dias as string), 'NULL'),
+            ' vs dias_publicados=', coalesce(cast(p.dias as string), 'NULL'),
+            ' | mes_esperado=', coalesce(cast(e.mes_referencia as string), 'NULL'),
+            ' vs mes_publicado=', coalesce(cast(p.mes_referencia as string), 'NULL'),
+            ' | registros=', coalesce(cast(p.registros as string), 'NULL')
+        ) as motivo
+    from alta_ciclos_esperados as e
+    full join alta_ciclos_publicados as p
+        on
+            e.id_usuario = p.id_usuario
+            and e.id_unidade = p.id_unidade
+            and e.id_ciclo = p.id_ciclo
+    where
+        e.dias is null
+        or p.registros is distinct from 1
+        or p.dias is distinct from e.dias
+        or p.mes_referencia is distinct from e.mes_referencia
+    union all
+    select
+        'alta_complexidade_resumo' as tipo_validacao,
+        concat(id_usuario, ':', id_unidade, ':', coalesce(cast(id_ciclo as string), 'NULL')) as identificador,
+        concat(
+            'dias_esperados=', coalesce(cast(consolidado_ciclo.tempo_permanencia_dias as string), 'NULL'),
+            ' vs dias_publicados=', coalesce(cast(dias as string), 'NULL'),
+            ' | mes_esperado=', coalesce(cast(consolidado_ciclo.mes_referencia as string), 'NULL'),
+            ' vs mes_publicado=', coalesce(cast(mes_referencia as string), 'NULL'),
+            ' | qtd_meses=', cast(qtd_meses as string)
+        ) as motivo
+    from alta_resumo
+    where
+        (id_ciclo is null and qtd_meses > 0)
+        or (id_ciclo is not null and qtd_meses = 0)
+        or mes_referencia is distinct from consolidado_ciclo.mes_referencia
+        or dias is distinct from consolidado_ciclo.tempo_permanencia_dias
+),
+
+-- 8. Classificação após o ranking, com preservação da ordem e dos dados originais.
+casos_classificacao as (
+    select * from unnest([
+        struct(
+            'recepcao_por_tipo' as caso, 'Recepção - Tutor' as tipo_atendimento_descricao,
+            1 as id_profissional, 'Psicólogo CREAS' as cbo_original, 'Psicólogo' as cbo_esperado,
+            'Atendimento Recepção' as classe_esperada, 'Atendimento Recepção' as classe_evento, 0 as posicao
+        ),
+        struct('recepcao_por_cadastro', 'Busca Ativa', 99, 'Advogado', 'Advogado', 'Atendimento Recepção', 'Atendimento Recepção', 0),
+        struct('recepcao_por_cbo', 'CadÚnico - Busca Ativa', 2, '  Orientador Social CREAS  ', 'Orientador social', 'Atendimento Recepção', 'Atendimento Recepção', 0),
+        struct('advogado_centro_pop', 'CadÚnico', 3, 'Advogado CENTRO POP', 'Advogado', 'Atendimento Técnico', 'Atendimento Técnico', 0),
+        struct('busca_ativa', 'Busca Ativa', 4, 'Assistente Social CREAS', 'Assistente social', 'Outros Atendimentos', 'Outros Atendimentos', 0),
+        struct('tutor_por_tipo', 'Acompanhamento Tutor', 5, 'Pedagogo', 'Pedagogo', 'Outros Atendimentos', 'Outros Atendimentos', 0),
+        struct('tutor_por_cbo', 'Atendimento', 6, 'Tutor Social', 'Tutor', 'Outros Atendimentos', 'Outros Atendimentos', 0),
+        struct('entrevistador', 'CadÚnico', 7, 'Entrevistador Social', 'Entrevistador social', 'Outros Atendimentos', 'Outros Atendimentos', 0),
+        struct('ocupacao_ausente', cast(null as string), cast(null as int64), cast(null as string), null, 'Outros Atendimentos', 'Outros Atendimentos', 0),
+        struct('cbo_sem_de_para', 'Atendimento', 8, '  Enfermagem  ', '  Enfermagem  ', 'Outros Atendimentos', 'Outros Atendimentos', 0),
+        struct('historico_compartilhado', 'CadÚnico', 12, 'Educador social CENTRO POP', 'Educador social', 'Atendimento Recepção', 'Atendimento Recepção', 0),
+        struct('historico_compartilhado', 'CadÚnico', 9, 'Psicólogo', 'Psicólogo', 'Atendimento Técnico', 'Atendimento Recepção', 1),
+        struct('historico_compartilhado', 'CadÚnico', 10, 'Entrevistador Social', 'Entrevistador social', 'Outros Atendimentos', 'Atendimento Recepção', 2),
+        struct('tecnico_e_outros', 'Atendimento', 11, 'Tutor Social', 'Tutor', 'Outros Atendimentos', 'Atendimento Técnico', 0),
+        struct('tecnico_e_outros', 'Atendimento', 10, 'Assistente social', 'Assistente social', 'Atendimento Técnico', 'Atendimento Técnico', 1)
+    ])
+),
+
+atendimentos_classificacao as (
+    select
+        caso,
+        tipo_atendimento_descricao,
+        classe_evento,
+        array_agg(struct(
+            id_profissional,
+            'CADASTRANTE' as nome_profissional,
+            cbo_original as cbo_principal_descricao,
+            'CBO legado' as profissional_cbo,
+            'Classificação legada' as classificacao_atendimento
+        ) order by posicao) as profissionais,
+        array_agg(struct(
+            id_profissional,
+            'CADASTRANTE' as nome_profissional,
+            cbo_original as cbo_principal_descricao,
+            cbo_esperado as profissional_cbo,
+            classe_esperada as classificacao_atendimento
+        ) order by posicao) as profissionais_esperados
+    from casos_classificacao
+    group by caso, tipo_atendimento_descricao, classe_evento
+),
+
+arrays_classificacao as (
+    select
+        array_agg(struct(
+            caso,
+            tipo_atendimento_descricao,
+            'Classificação legada' as classificacao_atendimento,
+            profissionais
+        ) order by caso) as atendimentos,
+        array_agg(struct(
+            caso,
+            tipo_atendimento_descricao,
+            classe_evento as classificacao_atendimento,
+            profissionais_esperados as profissionais
+        ) order by caso) as esperados
+    from atendimentos_classificacao
+),
+
+falhas_classificacao as (
+    select
+        'classificacao_atendimentos_prontuario' as tipo_validacao,
+        'casos_sinteticos' as identificador,
+        'Classificação, CBO, cardinalidade, dados originais ou ordem divergente' as motivo
+    from arrays_classificacao as a
+    where
+        to_json_string({{ classificar_atendimentos_prontuario('a.atendimentos', '[99]') }})
+        is distinct from to_json_string(a.esperados)
+),
+
+-- 9. Coerência temporal, paridade e contrato da struct creas
 creas_checagens as (
     select
         p.id_usuario_unidade as identificador,
@@ -371,6 +583,18 @@ select
     identificador,
     motivo
 from inconsistencias_traducoes_alta
+union all
+select
+    tipo_validacao,
+    identificador,
+    motivo
+from inconsistencias_paridade_alta
+union all
+select
+    tipo_validacao,
+    identificador,
+    motivo
+from falhas_classificacao
 union all
 select
     tipo_validacao,
