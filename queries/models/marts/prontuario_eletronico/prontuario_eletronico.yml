@@ -194,10 +194,6 @@ models:
       - name: alta_complexidade.mes_referencia
         data_type: DATE
         description: Primeiro dia do mês mais recente com diárias observadas para o ciclo selecionado. NULL sem ciclo na unidade.
-      - name: alta_complexidade.registros
-        description: |
-          ARRAY<STRUCT> com todos os ciclos válidos da pessoa na unidade da linha, ordenados por data_entrada e id_ciclo.
-          Cada item inclui id_ciclo, id_unidade, nome_unidade, data_entrada, data_saida, status_acolhimento, motivo_saida, tempo_permanencia_dias (total inclusivo) e mes_referencia. [] sem ciclos na unidade.
       - name: alta_complexidade.historico_mensal
         description: |
           ARRAY<STRUCT<id_ciclo INT64, mes_referencia DATE, tempo_permanencia_dias INT64>> com um item por ciclo e mês da unidade.
