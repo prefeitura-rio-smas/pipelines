@@ -173,11 +173,14 @@ jobs:
           # do build diário de prod), o baseline do Recce já conhece views raw e dims
           # ainda ausentes/desatualizadas em rj-smas. Views custam 0 bytes e preservam
           # o defer dos demais inputs pesados (ex.: raw/cadunico e facts/marts).
+          # A paridade de Alta Complexidade compara o prontuário com a mart de diárias.
+          # No grafo afetado, atualize as duas saídas com a mesma fato diária no CI.
           # --state resolve relativo ao --project-dir (queries/target-base).
           # --defer resolve upstream NÃO selecionado para as relações de prod (sem rebuild).
           # --favor-state: upstream não selecionado resolve SEMPRE para prod (dataset dedicado do PR ainda não existe).
           uv run dbt build \
             --select "state:modified+" "@state:modified,config.materialized:view" "@state:modified,path:models/intermediate/core" "@state:modified,path:models/marts/core/dimensions" \
+            "@state:modified,fct_acolhimento_diaria" "@state:modified,alta_complexidade" "@state:modified,mart_acolhimento_diaria" \
             --exclude "encaminhamentos_unidade" \
             --defer \
             --favor-state \
@@ -192,6 +195,7 @@ jobs:
         run: |
           uv run dbt docs generate \
             --select "state:modified+" "@state:modified,config.materialized:view" "@state:modified,path:models/intermediate/core" "@state:modified,path:models/marts/core/dimensions" \
+            "@state:modified,fct_acolhimento_diaria" "@state:modified,alta_complexidade" "@state:modified,mart_acolhimento_diaria" \
             --exclude "encaminhamentos_unidade" \
             --defer \
             --favor-state \
