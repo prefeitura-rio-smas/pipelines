@@ -411,8 +411,12 @@ casos_classificacao as (
             1 as id_profissional, 'Psicólogo CREAS' as cbo_original, 'Psicólogo' as cbo_esperado,
             'Atendimento Recepção' as classe_esperada, 'Atendimento Recepção' as classe_evento, 0 as posicao
         ),
-        struct('recepcao_por_cadastro', 'Busca Ativa', 99, 'Advogado', 'Advogado', 'Atendimento Recepção', 'Atendimento Recepção', 0),
-        struct('recepcao_por_cbo', 'CadÚnico - Busca Ativa', 2, '  Orientador Social CREAS  ', 'Orientador social', 'Atendimento Recepção', 'Atendimento Recepção', 0),
+        struct('recepcao_por_cadastro', 'Atendimento', 99, 'Advogado', 'Advogado', 'Atendimento Recepção', 'Atendimento Recepção', 0),
+        struct('busca_ativa_por_cadastro_recepcao', 'Busca Ativa - Família localizada', 99, 'Assistente administrativo', 'Assistente administrativo', 'Outros Atendimentos', 'Outros Atendimentos', 0),
+        struct('busca_ativa_com_cadunico', 'CadÚnico - Busca Ativa', 2, '  Orientador Social CREAS  ', 'Orientador social', 'Outros Atendimentos', 'Outros Atendimentos', 0),
+        struct('recepcao_por_cbo', 'CadÚnico - Atualização', 2, '  Orientador Social CREAS  ', 'Orientador social', 'Atendimento Recepção', 'Atendimento Recepção', 0),
+        struct('typo_assistente_admin', 'CadÚnico - Atualização', 13, 'Assistente admnistrativo SECID', 'Assistente administrativo', 'Atendimento Recepção', 'Atendimento Recepção', 0),
+        struct('nutricionista_secid', 'Atendimento', 14, 'Nutricionista - SECID', 'Nutricionista', 'Outros Atendimentos', 'Outros Atendimentos', 0),
         struct('advogado_centro_pop', 'CadÚnico', 3, 'Advogado CENTRO POP', 'Advogado', 'Atendimento Técnico', 'Atendimento Técnico', 0),
         struct('busca_ativa', 'Busca Ativa', 4, 'Assistente Social CREAS', 'Assistente social', 'Outros Atendimentos', 'Outros Atendimentos', 0),
         struct('tutor_por_tipo', 'Acompanhamento Tutor', 5, 'Pedagogo', 'Pedagogo', 'Outros Atendimentos', 'Outros Atendimentos', 0),
@@ -436,6 +440,7 @@ atendimentos_classificacao as (
         array_agg(struct(
             id_profissional,
             'CADASTRANTE' as nome_profissional,
+            if(cbo_original is null, cast([] as array<string>), [cbo_original]) as descricoes_cbo,
             cbo_original as cbo_principal_descricao,
             'CBO legado' as profissional_cbo,
             'Classificação legada' as classificacao_atendimento
@@ -443,7 +448,8 @@ atendimentos_classificacao as (
         array_agg(struct(
             id_profissional,
             'CADASTRANTE' as nome_profissional,
-            cbo_original as cbo_principal_descricao,
+            if(cbo_original is null, cast([] as array<string>), [cbo_original]) as descricoes_cbo,
+            cbo_esperado as cbo_principal_descricao,
             cbo_esperado as profissional_cbo,
             classe_esperada as classificacao_atendimento
         ) order by posicao) as profissionais_esperados

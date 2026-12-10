@@ -131,13 +131,17 @@ models:
         description: Idade em anos completos na data de atualização da tabela, no fuso America/Sao_Paulo. NULL para nascimento ausente, inválido ou futuro. Permanece fixa até a próxima atualização.
       - name: atendimentos.registros.profissionais.classificacao_atendimento
         description: >-
-          Categoria da participação, aplicada após a seleção do CBO. Recepção tem prioridade por tipo,
-          cadastro genérico original ou CadÚnico com CBO de recepção. Tutor e Busca Ativa entram em
-          Outros Atendimentos, seguidos das ocupações técnicas e dos demais casos.
+          Categoria da participação, aplicada após a seleção do CBO. Recepção por tipo de atendimento
+          tem prioridade máxima, seguida de Tutor e Busca Ativa em Outros Atendimentos, depois cadastro
+          genérico original de recepção ou CadÚnico com CBO de recepção, ocupações técnicas e demais casos.
+      - name: atendimentos.registros.profissionais.cbo_principal_descricao
+        description: >-
+          Descrição do CBO selecionado normalizada no prontuário, com prefixos de ocupação e variantes
+          de unidades agrupadas (alinhada a profissional_cbo). A descrição original fica preservada em descricoes_cbo.
       - name: atendimentos.registros.profissionais.profissional_cbo
         description: >-
-          Descrição do CBO selecionado com prefixos de ocupação normalizados, inclusive variantes de unidades.
-          A descrição original fica em cbo_principal_descricao.
+          Descrição do CBO selecionado com prefixos de ocupação normalizados, inclusive variantes de unidades
+          (alinhada a cbo_principal_descricao). A descrição original fica preservada em descricoes_cbo.
       - name: atendimentos.registros.profissionais.nome_atendimento
         description: Nome ajustado da linha profissional, incluindo recepção de CadÚnico em CRAS e CREAS.
       - name: atendimentos.registros.projetos_sociais_familia
@@ -258,6 +262,8 @@ models:
           seguida de Atendimento Técnico e Outros Atendimentos.
       - name: centro_pop.historico_mensal.atendimentos.profissionais.classificacao_atendimento
         description: Mesma regra de classificação aplicada aos profissionais de atendimentos.registros.
+      - name: centro_pop.historico_mensal.atendimentos.profissionais.cbo_principal_descricao
+        description: Mesma normalização de CBO aplicada a atendimentos.registros.profissionais.cbo_principal_descricao.
       - name: centro_pop.historico_mensal.atendimentos.profissionais.profissional_cbo
         description: Mesma normalização de CBO aplicada aos profissionais de atendimentos.registros.
       - name: atendimentos.registros.classificacao_atendimento
