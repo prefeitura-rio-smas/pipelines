@@ -1,9 +1,3 @@
-{% macro ids_profissionais_recepcao_prontuario() %}
-select coalesce(array_agg(distinct id_profissional ignore nulls), []) as ids
-from {{ ref('raw_profissionais') }}
-where trim(upper(nome)) = 'ATENDIMENTO RECEPÇÃO'
-{% endmacro %}
-
 {% macro classificar_atendimentos_prontuario(atendimentos, ids_recepcao) %}
 {% set cbos_recepcao = [
     'Administrador', 'Articulador Comunitário', 'Assistente administrativo',
