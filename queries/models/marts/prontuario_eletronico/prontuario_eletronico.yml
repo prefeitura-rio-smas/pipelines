@@ -130,9 +130,14 @@ models:
         data_type: INT64
         description: Idade em anos completos na data de atualização da tabela, no fuso America/Sao_Paulo. NULL para nascimento ausente, inválido ou futuro. Permanece fixa até a próxima atualização.
       - name: atendimentos.registros.profissionais.classificacao_atendimento
-        description: Tipo da linha do BI, com recepção antes das quatro ocupações técnicas da programada.
+        description: >-
+          Categoria da participação, aplicada após a seleção do CBO. Recepção tem prioridade por tipo,
+          cadastro genérico original ou CadÚnico com CBO de recepção. Tutor e Busca Ativa entram em
+          Outros Atendimentos, seguidos das ocupações técnicas e dos demais casos.
       - name: atendimentos.registros.profissionais.profissional_cbo
-        description: Descrição normalizada do CBO selecionado pelos rankings legados.
+        description: >-
+          Descrição do CBO selecionado com prefixos de ocupação normalizados, inclusive variantes de unidades.
+          A descrição original fica em cbo_principal_descricao.
       - name: atendimentos.registros.profissionais.nome_atendimento
         description: Nome ajustado da linha profissional, incluindo recepção de CadÚnico em CRAS e CREAS.
       - name: atendimentos.registros.projetos_sociais_familia
@@ -251,8 +256,16 @@ models:
         description: Perfis CREAS selecionados e autorizados dentro de cada unidade.
       - name: centro_pop.historico_mensal
         description: Histórico recalculado por competência e unidade desde o primeiro mês com movimento nas fontes. Cada entrada tem perfil até o fim do mês, eventos e contadores mensais. Consumir no Looker pela consulta autorizada por unidade.
+      - name: centro_pop.historico_mensal.atendimentos.classificacao_atendimento
+        description: >-
+          Categoria consolidada do atendimento na competência, com prioridade para Atendimento Recepção,
+          seguida de Atendimento Técnico e Outros Atendimentos.
+      - name: centro_pop.historico_mensal.atendimentos.profissionais.classificacao_atendimento
+        description: Mesma regra de classificação aplicada aos profissionais de atendimentos.registros.
+      - name: centro_pop.historico_mensal.atendimentos.profissionais.profissional_cbo
+        description: Mesma normalização de CBO aplicada aos profissionais de atendimentos.registros.
       - name: atendimentos.registros.classificacao_atendimento
-        description: Classificação da participação na programada. Igual à classificação no único elemento do array profissionais.
+        description: Classificação da participação no prontuário, igual à classificação no único elemento do array profissionais.
       - name: evolucoes
         description: |
           STRUCT com quantidade INT64 e registros ARRAY<STRUCT>, uma entrada por

@@ -10,7 +10,13 @@
 ] %}
 -- noqa: disable=ST06
 -- Contrato por assunto; identificadores públicos restritos aos campos autorizados.
-with atendimentos_por_usuario as (
+with profissionais_recepcao as (
+    select coalesce(array_agg(distinct id_profissional ignore nulls), []) as ids
+    from {{ ref('raw_profissionais') }}
+    where trim(upper(nome)) = 'ATENDIMENTO RECEPÇÃO'
+),
+
+atendimentos_por_usuario as (
     select
         p.id_usuario,
         a.id_unidade,
@@ -26,7 +32,8 @@ with atendimentos_por_usuario as (
     from (
         {{ agrupar_atendimentos() }}
     ) as p
-    cross join unnest(p.atendimentos) as a with offset as pos_evento
+    cross join profissionais_recepcao as r
+    cross join unnest({{ classificar_atendimentos_prontuario('p.atendimentos', 'r.ids') }}) as a with offset as pos_evento
     cross join unnest(a.profissionais) as profissional with offset as pos_profissional
     group by p.id_usuario, a.id_unidade
 ),
@@ -304,7 +311,12 @@ historico_centro_pop as (
             )
             order by h.mes_referencia desc, h.id_unidade asc
         ) as historico_mensal
-    from {{ ref('int_resumo') }} as h
+    from (
+        select
+            m.* replace ({{ classificar_atendimentos_prontuario('m.atendimentos', 'r.ids') }} as atendimentos)
+        from {{ ref('int_resumo') }} as m
+        cross join profissionais_recepcao as r
+    ) as h
     group by h.id_usuario, h.id_unidade
 ),
 
