@@ -86,7 +86,7 @@ faltantes as (
     select
         cw.id_membro_familia,
         layer.id_familia,
-        layer.cpf_pic,
+        if(ip.id_membro_familia is null, layer.cpf_pic, ip.cpf_pic) as cpf_pic,
         layer.cpf_cadun,
         layer.nome,
         layer.sexo,
@@ -97,14 +97,34 @@ faltantes as (
         cast(null as string) as bairro,
         layer.grupo,
         layer.grupo_detalhado,
-        layer.status,
-        layer.status_inativo_motivo,
+        if(ip.id_membro_familia is null, layer.status, ip.status) as status,
+        if(
+            ip.id_membro_familia is null,
+            layer.status_inativo_motivo,
+            ip.status_inativo_motivo
+        ) as status_inativo_motivo,
         layer.cas,
-        layer.protocolo_secretaria,
-        layer.protocolo_id,
-        layer.protocolo_descricao,
-        layer.protocolo_status,
-        layer.protocolo_data_referencia,
+        if(
+            ip.id_membro_familia is null,
+            layer.protocolo_secretaria,
+            ip.protocolo_secretaria
+        ) as protocolo_secretaria,
+        if(ip.id_membro_familia is null, layer.protocolo_id, ip.protocolo_id) as protocolo_id,
+        if(
+            ip.id_membro_familia is null,
+            layer.protocolo_descricao,
+            ip.protocolo_descricao
+        ) as protocolo_descricao,
+        if(
+            ip.id_membro_familia is null,
+            layer.protocolo_status,
+            ip.protocolo_status
+        ) as protocolo_status,
+        if(
+            ip.id_membro_familia is null,
+            layer.protocolo_data_referencia,
+            ip.protocolo_data_referencia
+        ) as protocolo_data_referencia,
         layer.condicao_cadastro_cadun,
         layer.data_atualizacao_cadun,
         layer.nome_rf_cadun,
@@ -125,6 +145,8 @@ faltantes as (
     from cw
     left join comp on cw.id_membro_familia = comp.id_membro_familia
     inner join layer on cw.id_membro_familia = layer.id_membro_familia
+    left join {{ ref('int_meta_ar_cpf__iplan') }} as ip
+        on cw.id_membro_familia = ip.id_membro_familia
     where comp.id_membro_familia is null
 
 )
