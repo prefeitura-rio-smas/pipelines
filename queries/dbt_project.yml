@@ -65,6 +65,9 @@ models:
         facts:
           +schema: "{{ 'core' if target.name == 'prod' else 'gerenciamento__dbt' }}"
 
+      abordagem:
+        +schema: "{{ 'abordagem' if target.name == 'prod' else 'relatorio' }}"
+
       cadunico:
         prontuario_eletronico:
           +schema: "{{ 'prontuario_eletronico' if target.name == 'prod' else 'relatorio' }}"
