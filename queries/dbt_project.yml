@@ -66,8 +66,6 @@ models:
           +schema: "{{ 'core' if target.name == 'prod' else 'gerenciamento__dbt' }}"
 
       abordagem:
-        # Destino final: rj-smas.abordagem.abordagem (prod). Em dev/CI o macro
-        # generate_schema_name resolve para relatorio / ci_<PR>__<SHA>.
         +schema: "{{ 'abordagem' if target.name == 'prod' else 'relatorio' }}"
 
       cadunico:
