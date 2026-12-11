@@ -112,7 +112,7 @@ models:
       - name: drogas
         description: "ARRAY<STRUCT<descricao STRING, categoria STRING>> das substâncias declaradas, conforme int_usuarios. Categoria ausente aparece como Não informado; [] sem itens com descrição."
       - name: flag_uso_substancias_psicoativas
-        description: "Indicador cadastral de uso prejudicial de álcool ou drogas (gh_pac_info_med.inddrogas), conforme int_usuarios: Sim para S, Não para N, NULL quando ausente ou fora do domínio."
+        description: "Indicador cadastral de uso prejudicial de álcool ou drogas (gh_pac_info_med.inddrogas), conforme int_usuarios: Sim para S (ou quando há substâncias declaradas em drogas e o indicador é ausente), Não para N, NULL quando ausente e sem substâncias declaradas."
       - name: id_unidade_referencia
         description: "Unidade de referência do usuário (raw_usuarios.sequsref)."
       - name: id_login_cadastro

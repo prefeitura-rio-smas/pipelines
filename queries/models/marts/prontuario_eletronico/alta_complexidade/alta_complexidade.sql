@@ -34,7 +34,13 @@ ciclos as (
         any_value(m.data_entrada) as data_entrada,
         any_value(m.data_saida) as data_saida,
         if(any_value(m.data_saida) is null, 'Acolhido', 'Desligado') as status_acolhimento,
-        {{ map_coluna_motivo_desligamento('any_value(m.motivo_saida)') }} as motivo_saida,
+        case
+            when any_value(m.data_saida) is null then null
+            else coalesce(
+                nullif(trim({{ map_coluna_motivo_desligamento('any_value(m.motivo_saida)') }}), ''),
+                'Não informado'
+            )
+        end as motivo_saida,
         sum(m.tempo_permanencia_dias) as tempo_permanencia_dias,
         max(m.mes_referencia) as mes_referencia
     from diaria_por_mes as m

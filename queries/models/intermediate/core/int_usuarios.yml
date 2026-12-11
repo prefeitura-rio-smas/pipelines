@@ -127,7 +127,7 @@ models:
       - name: drogas
         description: "ARRAY<STRUCT<descricao STRING, categoria STRING>> das substâncias declaradas, sem duplicatas e ordenado por descrição e categoria. Categoria ausente aparece como Não informado; [] sem itens com descrição."
       - name: flag_uso_substancias_psicoativas
-        description: "Indicador cadastral de uso prejudicial de álcool ou drogas (raw_usuarios_informacoes_medicas / gh_pac_info_med.inddrogas), deduplicado por usuário: Sim para S, Não para N, NULL quando ausente ou fora do domínio."
+        description: "Indicador cadastral de uso prejudicial de álcool ou drogas (raw_usuarios_informacoes_medicas / gh_pac_info_med.inddrogas), deduplicado por usuário: Sim para S (ou quando há substâncias declaradas em raw_usuarios_drogas e o indicador é ausente), Não para N, NULL quando ausente e sem substâncias declaradas."
       - name: projetos_sociais
         description: "Array estruturado de projetos sociais do usuário (via famílias ativas). Coluna legada não documentada anteriormente no YAML da dim; preservada no schema de saída."
       - name: id_unidade_referencia
