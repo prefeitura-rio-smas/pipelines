@@ -1,0 +1,59 @@
+version: 2
+
+models:
+  - name: centro_pop_snapshot_diario
+    description: |
+      Snapshot diário incremental do escopo Centro POP derivado da prontuario_eletronico.
+      Grão: 1 linha por (data_snapshot × id_usuario × id_unidade), particionado por dia em data_snapshot
+      e clusterizado por (id_unidade, id_usuario).
+      Projetado para preservar fotos diárias congeladas e dar rastreabilidade ao corte oficial do 5º dia útil
+      para contagem e prestação de contas ao Governo Federal.
+      Estratégia insert_overwrite na partição do dia (idempotente em reexecuções no mesmo dia) com
+      full_refresh=false para proteger partições históricas contra limpeza acidental.
+      Herda schema relatorio e tags daily/planilha_unificada de marts.prontuario_eletronico.
+    columns:
+      - name: id_snapshot_usuario_unidade
+        description: "Chave primária da foto diária no formato AAAA-MM-DD:id_usuario:id_unidade."
+        data_tests: [unique, not_null]
+      - name: data_snapshot
+        description: "Data da captura no fuso America/Sao_Paulo (coluna de partição diária)."
+        data_tests: [not_null]
+      - name: mes_snapshot
+        description: "Primeiro dia do mês da data_snapshot."
+        data_tests: [not_null]
+      - name: mes_competencia_fechamento
+        description: "Primeiro dia do mês anterior à data_snapshot (competência fechada no 5º dia útil)."
+        data_tests: [not_null]
+      - name: dia_util_mes
+        description: "Ordinal do dia útil no mês (segunda a sexta); 0 em sábados e domingos."
+        data_tests: [not_null]
+      - name: flag_quinto_dia_util
+        description: "TRUE quando data_snapshot corresponde ao 5º dia útil (seg–sex) do mês. Em meses com feriado na primeira semana, consultar diretamente a partição data_snapshot do dia útil efetivo."
+        data_tests: [not_null]
+      - name: ultima_atualizacao
+        description: "Timestamp da última sincronização da base de origem no momento da foto (raw_configuracoes_sistema)."
+      - name: id_usuario_unidade
+        description: "Chave original da prontuario_eletronico (id_usuario:id_unidade)."
+        data_tests: [not_null]
+      - name: id_usuario
+        description: "Identificador do usuário na prontuario_eletronico."
+        data_tests: [not_null]
+      - name: id_unidade
+        description: "Identificador da unidade da linha."
+        data_tests: [not_null]
+      - name: nome_unidade
+        description: "Nome da unidade da linha."
+      - name: email_filtro
+        description: "Lista de e-mails autorizados para a unidade da linha."
+      - name: usuario
+        description: "Bloco cadastral completo do usuário na data do snapshot (espelho de prontuario_eletronico.usuario)."
+      - name: familias
+        description: "Famílias referenciadas nos atendimentos da unidade na data do snapshot."
+      - name: projetos_sociais
+        description: "Projetos sociais da unidade na data do snapshot."
+      - name: atendimentos
+        description: "Contadores e registros de atendimentos da unidade na data do snapshot."
+      - name: evolucoes
+        description: "Contadores e registros de evoluções/formulários da unidade na data do snapshot."
+      - name: centro_pop
+        description: "Perfil, registros e histórico mensal do Centro POP na data do snapshot."
