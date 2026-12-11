@@ -9,20 +9,43 @@ with usuarios_validos as (
     where nome is not null
 ),
 
-diaria_por_mes as (
+diaria_valida as (
     select
         d.id_usuario,
         d.id_ciclo,
         d.id_unidade,
-        any_value(d.data_entrada) as data_entrada,
-        any_value(d.data_saida) as data_saida,
-        any_value(d.motivo_saida) as motivo_saida,
-        date_trunc(d.data_referencia, month) as mes_referencia,
-        count(distinct d.data_referencia) as tempo_permanencia_dias
+        d.data_entrada,
+        d.data_saida,
+        d.motivo_saida,
+        d.data_referencia,
+        date_trunc(d.data_referencia, month) as mes_referencia
     from {{ ref('fct_acolhimento_diaria') }} as d
     inner join usuarios_validos as u_pac
         on d.id_usuario = u_pac.id_usuario
-    group by d.id_usuario, d.id_ciclo, d.id_unidade, mes_referencia
+),
+
+diaria_por_mes as (
+    select
+        id_usuario,
+        id_ciclo,
+        id_unidade,
+        mes_referencia,
+        any_value(data_entrada) as data_entrada,
+        any_value(data_saida) as data_saida,
+        any_value(motivo_saida) as motivo_saida,
+        count(distinct data_referencia) as tempo_permanencia_dias
+    from diaria_valida
+    group by id_usuario, id_ciclo, id_unidade, mes_referencia
+),
+
+diaria_por_unidade_mes as (
+    select
+        id_usuario,
+        id_unidade,
+        mes_referencia,
+        count(distinct data_referencia) as tempo_permanencia_dias
+    from diaria_valida
+    group by id_usuario, id_unidade, mes_referencia
 ),
 
 ciclos as (
@@ -85,6 +108,18 @@ historico_mensal as (
     group by id_usuario
 ),
 
+historico_mensal_unidade as (
+    select
+        id_usuario,
+        array_agg(struct(
+            id_unidade,
+            mes_referencia,
+            tempo_permanencia_dias
+        ) order by id_unidade asc, mes_referencia desc) as historico_mensal_unidade
+    from diaria_por_unidade_mes
+    group by id_usuario
+),
+
 registros as (
     select
         p.id_usuario,
@@ -106,6 +141,7 @@ select
     p.drogas,
     coalesce(r.registros, []) as registros,
     coalesce(hm.historico_mensal, []) as historico_mensal,
+    coalesce(hmu.historico_mensal_unidade, []) as historico_mensal_unidade,
     array(
         select as struct ciclo.*
         from unnest(p.historico) as ciclo
@@ -117,3 +153,4 @@ select
 from historico as p
 left join registros as r on p.id_usuario = r.id_usuario
 left join historico_mensal as hm on p.id_usuario = hm.id_usuario
+left join historico_mensal_unidade as hmu on p.id_usuario = hmu.id_usuario

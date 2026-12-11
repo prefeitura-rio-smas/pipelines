@@ -114,8 +114,9 @@ models:
       - name: alta_complexidade
         description: |
           Acolhimentos da unidade da linha derivados do motor diário de fct_acolhimento_diaria (em paridade com mart_acolhimento_diaria).
-          Struct 100% escalar resumindo o ciclo prioritário da unidade (aberto primeiro, depois o mais recente), com tempo_permanencia_dias total inclusivo até current_date().
-          O histórico completo de ciclos e o detalhamento mensal ficam preservados em dim_alta_complexidade (registros e historico_mensal).
+          Os campos escalares resumem o ciclo prioritário da unidade (aberto primeiro, depois o mais recente), com tempo_permanencia_dias total inclusivo até current_date() e drogas em texto escalar (drogas_descricao e drogas_categoria).
+          historico_mensal consolida o corte diário no grão único (usuário, unidade, mês), garantindo que acolhimentos que atravessam a virada do mês contem em cada competência com seus dias distintos.
+          O histórico completo de ciclos fica preservado em dim_alta_complexidade.registros.
       - name: usuario.idade_faixa
         description: Faixa da idade atual, com os limites e rótulos da programada; Não Informado sem nascimento válido.
       - name: nome_unidade
@@ -198,6 +199,12 @@ models:
       - name: alta_complexidade.mes_referencia
         data_type: DATE
         description: Primeiro dia do mês mais recente com diárias observadas para o ciclo selecionado. NULL sem ciclo na unidade.
+      - name: alta_complexidade.historico_mensal
+        description: |
+          ARRAY<STRUCT<mes_referencia DATE, tempo_permanencia_dias INT64>> consolidado no grão único (usuário, unidade, mês),
+          derivado do corte diário de fct_acolhimento_diaria (em paridade com mart_acolhimento_diaria).
+          Um acolhimento que atravessa dois ou mais meses gera uma entrada por competência com os dias distintos acolhidos naquele mês,
+          sem repetir o mesmo mês quando há múltiplos ciclos na unidade. Ordenado por mes_referencia decrescente; [] sem diárias na unidade.
       - name: alta_complexidade.id_familia
         data_type: INT64
         description: Código da família cadastral ativa atual do usuário acolhido (dim_usuarios.id_familia); NULL sem vínculo familiar ativo. Não altera o contrato do array familias (restrito às famílias referenciadas nos atendimentos da unidade).

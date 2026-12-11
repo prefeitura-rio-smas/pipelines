@@ -405,7 +405,7 @@ creas_por_unidade as (
     left join {{ ref('int_filtro_email_unidades') }} as em on p.id_unidade = em.id_unidade
 ),
 
-acolhimentos_por_unidade as (
+acolhimentos_ciclos_por_unidade as (
     select
         p.id_usuario,
         h.id_unidade,
@@ -422,6 +422,35 @@ acolhimentos_por_unidade as (
     from {{ ref('alta_complexidade') }} as p
     cross join unnest(p.historico) as h
     group by p.id_usuario, h.id_unidade
+),
+
+acolhimentos_mensais_por_unidade as (
+    select
+        p.id_usuario,
+        m.id_unidade,
+        array_agg(
+            struct(m.mes_referencia, m.tempo_permanencia_dias)
+            order by m.mes_referencia desc
+        ) as historico_mensal
+    from {{ ref('alta_complexidade') }} as p
+    cross join unnest(p.historico_mensal_unidade) as m
+    group by p.id_usuario, m.id_unidade
+),
+
+acolhimentos_por_unidade as (
+    select
+        c.id_usuario,
+        c.id_unidade,
+        c.id_familia,
+        c.flag_uso_substancias_psicoativas,
+        c.drogas,
+        c.ultimo_ciclo,
+        coalesce(hm.historico_mensal, []) as historico_mensal
+    from acolhimentos_ciclos_por_unidade as c
+    left join acolhimentos_mensais_por_unidade as hm
+        on
+            c.id_usuario = hm.id_usuario
+            and c.id_unidade is not distinct from hm.id_unidade
 ),
 
 unidades_por_usuario as (
@@ -781,7 +810,8 @@ select
             from unnest(perfil_alta.drogas) as d
             where nullif(trim(d.categoria), '') is not null
         ) as drogas_categoria,
-        perfil_alta.ultimo_ciclo.mes_referencia
+        perfil_alta.ultimo_ciclo.mes_referencia,
+        coalesce(perfil_alta.historico_mensal, []) as historico_mensal
     ) as alta_complexidade
 from {{ ref('dim_usuarios') }} as p
 left join unidades_por_usuario as vinculo on cast(p.id_usuario as string) = vinculo.id_usuario
