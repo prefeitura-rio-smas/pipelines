@@ -38,9 +38,15 @@ jobs:
       - name: Audit dependencies
         run: |
           uv lock --quiet
+          # orjson 3.11.7 (transitivo do Prefect 3.6.29): três advisories sem
+          # versão corrigida (OSV: last_affected 3.13.0, a mais recente no PyPI).
+          # Revisar quando houver release corrigido ou atualização do Prefect.
           uv audit \
             --ignore GHSA-69v7-xpr6-6gjm \
-            --ignore PYSEC-2026-2613
+            --ignore PYSEC-2026-2613 \
+            --ignore PYSEC-2026-4405 \
+            --ignore PYSEC-2026-4403 \
+            --ignore PYSEC-2026-4406
 
       - name: Lint Dockerfile
         uses: hadolint/hadolint-action@v3.1.0
