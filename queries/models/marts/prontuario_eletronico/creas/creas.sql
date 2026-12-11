@@ -21,7 +21,6 @@ with registros as (
 select
     p.perfil_geral.id_usuario,
     p.perfil_geral.historico,
-    p.perfil_geral.participacoes,
     coalesce(r.registros, []) as registros
 from {{ ref('int_perfil_creas') }} as p
 left join registros as r on p.id_usuario = r.id_usuario

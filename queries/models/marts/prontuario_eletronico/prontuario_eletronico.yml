@@ -16,7 +16,8 @@ models:
       No cadastro, campos escalares são STRING com ausência como ''. No CREAS e na alta complexidade, ausência é NULL,
       com Não informado em alta_complexidade.flag_droga apenas quando há ciclo de acolhimento na unidade. Bairro e raça/cor nulos recebem NÃO INFORMADO e
       idade_faixa sem nascimento válido recebe Não Informado.
-      As exceções de tipo incluem datas do desligamento PAI, usuario.idade,
+      As exceções de tipo incluem datas do desligamento PAI, datas do PAEFI em creas (paefi_data_inclusao e
+      paefi_data_desligamento como DATE), usuario.idade,
       INT64 com NULL sem nascimento válido, e as quantidades totais e por serviço, INT64 com zero sem registros.
       STRUCTs ausentes têm campos vazios e listas sem registros são []. Não são
       criados itens para simular ausência. As chaves e os tipos originais permanecem
@@ -24,66 +25,6 @@ models:
       Base em validação paralela, com atualização explícita em desenvolvimento;
       inclui perfis resumidos de Centro POP, CREAS e alta complexidade; históricos permanecem nas dimensões. Cadastros e
       documentos são o estado atual; cada consumidor define competência e população.
-    config:
-      meta:
-        granularidade: [id_usuario, id_unidade]
-        contrato: por_assunto_v17_usuario_unidade
-        campos_raiz: [id_usuario_unidade, id_usuario, id_unidade, nome_unidade, email_filtro, usuario, familias, projetos_sociais, atendimentos, evolucoes, centro_pop, creas, alta_complexidade]
-        execucao: modelo_dbt
-        publicacao: desenvolvimento
-        valores_ausentes: texto_vazio
-        structs_ausentes: campos_vazios
-        tipos_escalares: STRING
-        excecoes_tipos:
-          centro_pop.data_ocorrencia_desligamento_pai: DATE
-          centro_pop.data_hora_resposta_desligamento_pai: DATETIME
-          centro_pop.data_hora_registro_desligamento_pai: DATETIME
-          centro_pop.data_desligamento_pai: DATE
-          creas.mse_data_ocorrencia: DATE
-          creas.mse_data_registro: DATETIME
-          creas.mse_id_unidade: INT64
-          creas.mse_retorno_data_ocorrencia: DATE
-          creas.mse_retorno_data_registro: DATETIME
-          creas.mse_retorno_id_unidade: INT64
-          creas.peti_data_ocorrencia: DATE
-          creas.peti_data_registro: DATETIME
-          creas.peti_id_unidade: INT64
-          creas.scfv_data_ocorrencia: DATE
-          creas.scfv_data_registro: DATETIME
-          creas.scfv_id_unidade: INT64
-          creas.peti_desligamento_data_ocorrencia: DATE
-          creas.peti_desligamento_data_registro: DATETIME
-          creas.peti_desligamento_id_unidade: INT64
-          creas.passo_a_passo_ultima_data: DATE
-          alta_complexidade.id_ciclo: INT64
-          alta_complexidade.id_unidade: INT64
-          alta_complexidade.id_familia: INT64
-          alta_complexidade.data_entrada: DATE
-          alta_complexidade.data_saida: DATE
-          alta_complexidade.tempo_permanencia_dias: INT64
-          alta_complexidade.mes_referencia: DATE
-          usuario.idade: INT64
-          atendimentos.quantidade: INT64
-          evolucoes.quantidade: INT64
-          atendimentos.quantidade_cras: INT64
-          atendimentos.quantidade_creas: INT64
-          atendimentos.quantidade_centro_pop: INT64
-          atendimentos.quantidade_outros: INT64
-          evolucoes.quantidade_cras: INT64
-          evolucoes.quantidade_creas: INT64
-          evolucoes.quantidade_centro_pop: INT64
-          evolucoes.quantidade_outros: INT64
-        identificadores_permitidos:
-          - id_unidade
-          - atendimentos.registros.id_unidade
-          - evolucoes.registros.id_unidade
-          - id_usuario
-          - id_familia
-          - id_atendimento_modulo
-          - id_evolucao_modulo
-          - atendimentos.registros.profissionais.id_profissional
-          - atendimentos.registros.profissionais.id_familia_referencia
-          - atendimentos.registros.profissionais.id_atendimento_legado
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -110,7 +51,10 @@ models:
       - name: usuario.raca_cor
         description: Raça/cor traduzida do cadastro atual; NÃO INFORMADO quando nula.
       - name: creas
-        description: Último formulário integral de cada assunto e última participação Passo a Passo.
+        description: |
+          Perfil consolidado de Média Complexidade (MSE, PETI, PAEFI e Penas Alternativas) por unidade.
+          paefi_data_inclusao e paefi_data_desligamento são DATE oriundos de vínculos familiares ativos;
+          paefi_motivo_desligamento segue a evolução individual do cidadão (sem propagação entre membros).
       - name: alta_complexidade
         description: |
           Acolhimentos da unidade da linha derivados do motor diário de fct_acolhimento_diaria (em paridade com mart_acolhimento_diaria).

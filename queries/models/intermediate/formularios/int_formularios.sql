@@ -77,6 +77,7 @@ mapeamento_datas as (
             struct('CREAS - MSE - RETORNO' as titulo_formulario, 'Data do desligamento' as label_data_ocorrencia),
             struct('CRAS - PAIF - RETORNO - Plano de Acompanhamento Familiar' as titulo_formulario, 'Data do desligamento' as label_data_ocorrencia),
             struct('CREAS - PAEFI - RETORNO - Plano de Acompanhamento Familiar' as titulo_formulario, 'Data do desligamento' as label_data_ocorrencia),
+            struct('CREAS - Penas e Medidas Alternativas' as titulo_formulario, 'Data de início da prestação de serviços' as label_data_ocorrencia),
             struct('Lares Cariocas - Locação do imóvel' as titulo_formulario, 'Data da assinatura do termo de compromisso' as label_data_ocorrencia),
             struct('Lares Cariocas - Locação do imóvel' as titulo_formulario, 'Data da entrega das chaves/entrada no imóvel' as label_data_ocorrencia)
         ])
