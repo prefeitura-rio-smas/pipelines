@@ -1,21 +1,13 @@
 {{
     config(
-        materialized='incremental',
-        incremental_strategy='insert_overwrite',
-        partition_by={
-            'field': 'data_snapshot',
-            'data_type': 'date',
-            'granularity': 'day',
-        },
-        cluster_by=['id_unidade', 'id_usuario'],
-        full_refresh=false,
-        on_schema_change='append_new_columns',
+        materialized='view',
+        schema='core' if target.name == 'prod' else 'gerenciamento__dbt',
+        tags=['daily', 'planilha_unificada'],
     )
 }}
--- Snapshot diário incremental do escopo Centro POP a partir da prontuario_eletronico.
--- Grão: 1 linha por (data_snapshot × id_usuario × id_unidade).
--- Preserva fotos diárias imutáveis das partições passadas (com full_refresh=false)
--- para sustentar o corte oficial do 5º dia útil na prestação de contas ao Governo Federal.
+-- View base para o dbt snapshot diário do escopo Centro POP (`snapshot_centro_pop`).
+-- Custo zero de armazenamento; concentra o recorte Centro POP da prontuario_eletronico
+-- e os metadados de calendário do 5º dia útil para o snapshot SCD2 em relatorio.
 -- noqa: disable=ST06
 
 with data_base as (
@@ -38,6 +30,7 @@ dias_uteis_ate_hoje as (
 referencia_calendario as (
     select
         b.data_snapshot,
+        timestamp(b.data_snapshot, 'America/Sao_Paulo') as data_snapshot_ts,
         date_trunc(b.data_snapshot, month) as mes_snapshot,
         date_sub(date_trunc(b.data_snapshot, month), interval 1 month) as mes_competencia_fechamento,
         if(
@@ -72,12 +65,8 @@ escopo_centro_pop as (
 )
 
 select
-    concat(
-        cast(cal.data_snapshot as string),
-        ':',
-        cp.id_usuario_unidade
-    ) as id_snapshot_usuario_unidade,
     cal.data_snapshot,
+    cal.data_snapshot_ts,
     cal.mes_snapshot,
     cal.mes_competencia_fechamento,
     cal.dia_util_mes,
