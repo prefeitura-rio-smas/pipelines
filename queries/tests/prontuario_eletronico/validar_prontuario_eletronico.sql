@@ -330,6 +330,30 @@ inconsistencias_traducoes_alta as (
 ),
 
 -- 7. Paridade da Alta Complexidade com mart_acolhimento_diaria
+alta_permanencia_unidade_esperada as (
+    select
+        cast(d.seqpac as string) as id_usuario,
+        coalesce(cast(c.id_unidade as string), '') as id_unidade,
+        date_trunc(d.data_referencia, month) as mes_referencia,
+        count(distinct d.data_referencia) as dias
+    from {{ ref('mart_acolhimento_diaria') }} as d
+    left join {{ ref('raw_usuarios_acolhimentos') }} as c
+        on d.seqpac = c.id_usuario and d.seqciclo = c.id_ciclo
+    group by d.seqpac, c.id_unidade, mes_referencia
+),
+
+alta_permanencia_unidade_publicada as (
+    select
+        p.id_usuario,
+        p.id_unidade,
+        m.mes_referencia,
+        count(*) as registros,
+        max(m.tempo_permanencia_dias) as dias
+    from {{ ref('prontuario_eletronico') }} as p
+    cross join unnest(p.alta_complexidade.historico_mensal) as m
+    group by p.id_usuario, p.id_unidade, m.mes_referencia
+),
+
 alta_permanencia_esperada as (
     select
         d.seqciclo as id_ciclo,
@@ -396,6 +420,7 @@ alta_resumo as (
         p.alta_complexidade.tempo_permanencia_dias as dias,
         c.mes_referencia as mes_esperado,
         c.dias as dias_esperados,
+        array_length(p.alta_complexidade.historico_mensal) as qtd_meses,
         (u.id_usuario is not null) as possui_ciclo_esperado
     from {{ ref('prontuario_eletronico') }} as p
     left join alta_unidades_esperadas as u
@@ -410,6 +435,26 @@ alta_resumo as (
 ),
 
 inconsistencias_paridade_alta as (
+    select
+        'alta_complexidade_historico_mensal_pe' as tipo_validacao,
+        concat(
+            coalesce(e.id_usuario, p.id_usuario), ':',
+            coalesce(e.id_unidade, p.id_unidade), ':',
+            cast(coalesce(e.mes_referencia, p.mes_referencia) as string)
+        ) as identificador,
+        concat(
+            'dias_esperados=', coalesce(cast(e.dias as string), 'NULL'),
+            ' vs dias_publicados=', coalesce(cast(p.dias as string), 'NULL'),
+            ' | registros=', coalesce(cast(p.registros as string), 'NULL')
+        ) as motivo
+    from alta_permanencia_unidade_esperada as e
+    full join alta_permanencia_unidade_publicada as p
+        on
+            e.id_usuario = p.id_usuario
+            and e.id_unidade = p.id_unidade
+            and e.mes_referencia = p.mes_referencia
+    where e.dias is null or p.registros is distinct from 1 or p.dias is distinct from e.dias
+    union all
     select
         'alta_complexidade_historico_mensal' as tipo_validacao,
         concat(
@@ -470,8 +515,8 @@ inconsistencias_paridade_alta as (
         ) as motivo
     from alta_resumo
     where
-        (id_ciclo is null and possui_ciclo_esperado)
-        or (id_ciclo is not null and not possui_ciclo_esperado)
+        (id_ciclo is null and (possui_ciclo_esperado or qtd_meses > 0))
+        or (id_ciclo is not null and (not possui_ciclo_esperado or qtd_meses = 0))
         or mes_referencia is distinct from mes_esperado
         or dias is distinct from dias_esperados
 ),
