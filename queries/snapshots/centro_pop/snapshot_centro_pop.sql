@@ -1,14 +1,23 @@
+{% snapshot snapshot_centro_pop %}
 {{
     config(
-        materialized='view',
-        schema='core' if target.name == 'prod' else 'gerenciamento__dbt',
+        schema=var('prontuario_schema', 'relatorio'),
+        unique_key='id_usuario_unidade',
+        strategy='timestamp',
+        updated_at='data_snapshot_ts',
+        hard_deletes='invalidate',
+        partition_by={
+            'field': 'data_snapshot',
+            'data_type': 'date',
+            'granularity': 'day',
+        },
+        cluster_by=['id_unidade', 'id_usuario'],
         tags=['daily', 'planilha_unificada'],
     )
 }}
--- View base para o dbt snapshot diário do escopo Centro POP (`snapshot_centro_pop`).
--- Custo zero de armazenamento; concentra o recorte Centro POP da prontuario_eletronico
--- e os metadados de calendário do 5º dia útil para o snapshot SCD2 em relatorio.
--- noqa: disable=ST06
+-- Snapshot diário nativo (dbt snapshot / SCD Type 2) do escopo Centro POP a partir da prontuario_eletronico.
+-- Publicado em relatorio.snapshot_centro_pop e executado automaticamente no `dbt build --select +tag:daily`.
+-- Preserva fotos diárias congeladas para o corte oficial do 5º dia útil na prestação de contas ao Governo Federal.
 
 with data_base as (
     select current_date('America/Sao_Paulo') as data_snapshot
@@ -85,3 +94,5 @@ select
     cp.centro_pop
 from escopo_centro_pop as cp
 cross join referencia_calendario as cal
+
+{% endsnapshot %}
