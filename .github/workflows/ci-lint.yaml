@@ -138,7 +138,7 @@ jobs:
             git diff --diff-filter=ACMR --name-only -z "$BASE_SHA...HEAD" -- queries/ |
             while IFS= read -r -d '' file; do
               case "$file" in
-                queries/dbt_packages/*|queries/snapshots/*) ;;
+                queries/dbt_packages/*) ;;
                 *.sql) printf '%s\0' "$file" ;;
               esac
             done
