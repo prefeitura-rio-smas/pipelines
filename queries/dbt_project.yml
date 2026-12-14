@@ -55,6 +55,14 @@ models:
       cadunico:
         +materialized: table
 
+      chatbot:
+        +materialized: table
+
+      pequenos_cariocas:
+        relatorio:
+          +materialized: table
+          +schema: "{{ 'core' if target.name == 'prod' else 'gerenciamento__dbt' }}"
+
     marts:
       +materialized: table
       +schema: "{{ 'marts' if target.name == 'prod' else 'relatorio' }}"
@@ -101,3 +109,4 @@ models:
       poc_paif:
         +materialized: table
         +schema: "{{ 'marts' if target.name == 'prod' else 'relatorio' }}"
+

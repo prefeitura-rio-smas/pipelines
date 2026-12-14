@@ -1,0 +1,10 @@
+version: 2
+
+seeds:
+  - name: mapa_bairro_cras
+    description: "De/para oficial bairro → CRAS do relatório Pequenos Cariocas (CAS 3, 5 e 6). Manguinhos fora do CAS 3 (pertence ao CRAS Ramos)."
+    columns:
+      - name: bairro
+        tests: [unique, not_null]
+      - name: cras
+        tests: [not_null]

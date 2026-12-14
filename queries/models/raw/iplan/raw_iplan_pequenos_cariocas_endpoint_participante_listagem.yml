@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: raw_iplan_pequenos_cariocas_endpoint_participante_listagem
+    description: "Endpoint do app Pequenos Cariocas: status, situação, CPF, grupo e território. 1 linha por membro."
+    columns:
+      - name: id_membro_familia
+        tests: [not_null]
+      - name: id_familia
+        tests: [not_null]
+      - name: status
+        description: "Status do participante no app (Ativo/Inativo)."
+      - name: situacao
+        description: "Situação do participante no app (Regular/Irregular/Atenção)."

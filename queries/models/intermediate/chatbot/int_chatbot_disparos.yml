@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: int_chatbot_disparos
+    description: |
+      Tratamento principal dos disparos de WhatsApp do chatbot (CRM/Salesforce):
+      plataforma SALESFORCE, indicador válido, CPF normalizado, janela de 180 dias
+      e exclusão de campanhas de teste. Genérico — o recorte de campanha fica nos
+      consumidores. Grão: 1 linha por disparo (id_disparo).
+    columns:
+      - name: id_disparo
+        tests: [not_null]
+      - name: cpf
+        tests: [not_null]
+      - name: nome_hsm
+        description: "Template da mensagem (campanha)."

@@ -45,3 +45,12 @@ models:
 
       - name: logradouro_completo
         description: "Logradouro concatenado (tipo + título + nome), com vazios tratados por COALESCE."
+
+      - name: complemento_adicional
+        description: "Complemento adicional do endereço."
+
+      - name: refencia_logradouro
+        description: "Ponto de referência do endereço."
+
+      - name: unidade_territorial
+        description: "Unidade territorial do endereço (COALESCE com localidade)."

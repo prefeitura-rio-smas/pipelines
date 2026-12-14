@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: mart_pequenos_cariocas_participantes
+    description: |
+      Relatório Pequenos Cariocas no grão do participante. 1 linha por membro
+      do app (id_membro_familia). Atribuição do prontuário separada em próprios
+      (evolução no CPF do membro), rf (evolução no CPF do RF, vale para todas
+      as crianças) e família (total da família).
+    columns:
+      - name: id_membro_familia
+        tests: [unique, not_null]
+      - name: cpf_rf_cadun
+        description: "CPF do RF do CadÚnico (formatado)."
+      - name: atendimento_prontuario
+        description: "Indica se a família foi atendida no Prontuário Carioca."
+      - name: qtd_atendimentos_pic
+        description: "Atendimentos atribuídos à criança: próprios + RF."
+      - name: qtd_atendimentos_proprios
+        description: "Atendimentos registrados no CPF do próprio membro."
+      - name: qtd_atendimentos_rf
+        description: "Atendimentos registrados no CPF do RF (compartilhados pela família)."
+      - name: qtd_atendimentos_familia
+        description: "Total da família (todas as evoluções pelo CPF do RF)."
+      - name: atendimento_proprio
+        description: "1 se há evolução registrada no CPF do próprio membro."
+      - name: atendimento_rf
+        description: "1 se há evolução registrada no CPF do RF da família."
+      - name: prioridade_busca_ativa_cadunico_nivel
+        description: "Faixa 1/2/3 de prioridade de busca ativa (ou NULL se não irregular)."
