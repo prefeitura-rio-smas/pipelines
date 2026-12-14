@@ -162,19 +162,7 @@ select  -- noqa: ST06
     coalesce(f.disparo_falhas_quantidade, 0) as disparo_falhas_quantidade,
     f.disparo_ultimo_datahora,
     concat(
-        j.email_cas, ',', j.email_unidade, ',', j.email_filtro,
-        -- TEMPORARIO: acesso manual da gabriela.leite nas RAs Meier e Iraja (remover depois)
-        case
-            when regexp_contains(
-                lower(translate(
-                    trim(j.regiao_administrativa),
-                    'áàâãäéèêëíìîïóòôõöúùûüçÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇ',
-                    'aaaaaeeeeiiiiooooouuuucAAAAAEEEEIIIIOOOOOUUUUC'
-                )),
-                r'(meier|iraja)$'
-            ) then ',gabriela.leite@prefeitura.rio'
-            else ''
-        end
+        j.email_cas, ',', j.email_unidade, ',', j.email_filtro
     ) as email
 from pic as j
 left join doc_civil as dc
