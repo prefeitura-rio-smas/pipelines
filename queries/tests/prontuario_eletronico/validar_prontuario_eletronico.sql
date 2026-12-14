@@ -490,6 +490,25 @@ creas_checagens as (
                 and to_json_string(struct({{ campos_perfil_creas('p.creas') }}))
                 != to_json_string(struct({{ campos_perfil_creas('p.creas.registros[offset(0)]') }}))
                 then 'raiz_diverge_registro'
+            when
+                array_length(p.creas.registros) > 0
+                and coalesce(
+                    p.creas.mse_data_inclusao,
+                    p.creas.mse_medida_aplicada,
+                    p.creas.mse_status,
+                    p.creas.mse_tipo_ato_infracional,
+                    p.creas.mse_adolescente_em_reinfracao,
+                    p.creas.mse_data_desligamento,
+                    p.creas.mse_motivo_desligamento,
+                    p.creas.peti_data_inclusao,
+                    p.creas.peti_data_desligamento,
+                    cast(p.creas.paefi_data_inclusao as string),
+                    cast(p.creas.paefi_data_desligamento as string),
+                    p.creas.paefi_motivo_desligamento,
+                    p.creas.penas_alternativas_data_inicio,
+                    p.creas.penas_alternativas_data_desligamento
+                ) is null
+                then 'creas_registro_todos_campos_nulos'
             when {{ data_ocorrencia_parse('p.creas.mse_data_desligamento') }} < {{ data_ocorrencia_parse('p.creas.mse_data_inclusao') }}
                 then 'mse_desligamento_anterior_inclusao'
             when {{ data_ocorrencia_parse('p.creas.peti_data_desligamento') }} < {{ data_ocorrencia_parse('p.creas.peti_data_inclusao') }}

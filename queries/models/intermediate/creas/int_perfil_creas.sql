@@ -182,11 +182,87 @@ estado_e_penas as (
 ),
 
 -- 4. Episódio PAEFI mais recente compatível com a entrada na família e retorno elegível
+-- Episódios PAEFI cadastrados antes de 2026-03-02 vieram sem id_unidade na origem;
+-- nesses casos, infere a unidade CREAS pelo operador cadastrante e, em seguida,
+-- pelo atendimento/evolução CREAS da família mais próximo da data de cadastro.
+unidades_creas as (
+    select id_unidade
+    from {{ ref('dim_unidades') }}
+    where tipo_unidade = 'CREAS'
+),
+
+operadores_creas as (
+    select
+        id_login,
+        id_unidade
+    from {{ ref('dim_operadores') }}
+    where
+        tipo_unidade = 'CREAS'
+        and id_unidade is not null
+    qualify row_number() over (
+        partition by id_login
+        order by (status_conta_codigo = 'A') desc, data_ultimo_acesso desc nulls last, id_unidade asc
+    ) = 1
+),
+
+eventos_familia_creas as (
+    select
+        a.id_familia,
+        a.id_unidade,
+        a.data_atendimento as data_evento,
+        1 as prioridade
+    from {{ ref('int_atendimentos') }} as a
+    inner join unidades_creas as u on a.id_unidade = u.id_unidade
+    where
+        a.id_familia is not null
+        and coalesce(a.flag_cancelado, '') != 'S'
+    union all
+    select
+        e.id_familia,
+        e.id_unidade,
+        date(e.data_evolucao) as data_evento,
+        2 as prioridade
+    from {{ ref('int_evolucoes') }} as e
+    inner join unidades_creas as u on e.id_unidade = u.id_unidade
+    where
+        e.id_familia is not null
+        and e.data_cancelamento is null
+),
+
+paefi_sem_unidade as (
+    select distinct
+        s.id_familia,
+        safe_cast(h.data_cadastro as date) as data_cadastro
+    from {{ ref('int_servicos_agregados') }} as s
+    cross join unnest(s.servicos_historico) as h
+    where
+        h.nome_servico_socioassistencial = 'PAEFI'
+        and h.id_unidade is null
+),
+
+paefi_unidade_evento as (
+    select
+        p.id_familia,
+        p.data_cadastro,
+        e.id_unidade
+    from paefi_sem_unidade as p
+    inner join eventos_familia_creas as e
+        on p.id_familia = e.id_familia
+    qualify row_number() over (
+        partition by p.id_familia, p.data_cadastro
+        order by
+            abs(date_diff(e.data_evento, p.data_cadastro, day)) asc nulls last,
+            e.prioridade asc,
+            e.data_evento desc nulls last,
+            e.id_unidade asc
+    ) = 1
+),
+
 paefi as (
     select
         m.id_usuario,
-        h.id_unidade,
         f.id_familia,
+        coalesce(h.id_unidade, op.id_unidade, ev.id_unidade) as id_unidade,
         safe_cast(h.data_cadastro as date) as paefi_data_inclusao,
         safe_cast(h.data_cancelamento as date) as paefi_data_desligamento
     from {{ ref('int_familias') }} as f
@@ -194,11 +270,19 @@ paefi as (
     inner join {{ ref('dim_usuarios') }} as u on m.id_usuario = u.id_usuario
     inner join {{ ref('int_servicos_agregados') }} as s on f.id_familia = s.id_familia
     cross join unnest(s.servicos_historico) as h
+    left join operadores_creas as op
+        on h.id_unidade is null and h.id_profissional = op.id_login
+    left join paefi_unidade_evento as ev
+        on
+            h.id_unidade is null
+            and op.id_unidade is null
+            and f.id_familia = ev.id_familia
+            and safe_cast(h.data_cadastro as date) is not distinct from ev.data_cadastro
     where
         h.nome_servico_socioassistencial = 'PAEFI'
         and coalesce(safe_cast(h.data_cancelamento as date) >= safe_cast(m.data_entrada as date), true)
     qualify row_number() over (
-        partition by m.id_usuario, h.id_unidade
+        partition by m.id_usuario, coalesce(h.id_unidade, op.id_unidade, ev.id_unidade)
         order by
             m.is_atual desc,
             (h.data_cancelamento is null) desc,
@@ -282,6 +366,39 @@ perfil_por_unidade as (
         on c.id_usuario = retorno.id_usuario and c.id_unidade is not distinct from retorno.id_unidade
 ),
 
+perfil_por_unidade_preenchido as (
+    select
+        id_usuario,
+        id_unidade,
+        creas
+    from perfil_por_unidade
+    where
+        coalesce(
+            creas.mse_data_inclusao,
+            creas.mse_medida_aplicada,
+            creas.mse_status,
+            creas.mse_tipo_ato_infracional,
+            creas.mse_adolescente_em_reinfracao,
+            creas.mse_data_desligamento,
+            creas.mse_motivo_desligamento,
+            creas.peti_data_inclusao,
+            creas.peti_data_desligamento,
+            cast(creas.paefi_data_inclusao as string),
+            cast(creas.paefi_data_desligamento as string),
+            creas.paefi_motivo_desligamento,
+            creas.penas_alternativas_data_inicio,
+            creas.penas_alternativas_data_desligamento
+        ) is not null
+),
+
+registros_por_usuario as (
+    select
+        id_usuario,
+        array_agg(struct(id_unidade, creas) order by id_unidade) as registros
+    from perfil_por_unidade_preenchido
+    group by id_usuario
+),
+
 historico_por_usuario as (
     select
         id_usuario,
@@ -291,12 +408,12 @@ historico_por_usuario as (
 )
 
 select
-    cast(p.id_usuario as string) as id_usuario,
-    array_agg(struct(p.id_unidade, p.creas) order by p.id_unidade) as registros,
+    cast(coalesce(r.id_usuario, h.id_usuario) as string) as id_usuario,
+    coalesce(r.registros, []) as registros,
     struct(
-        p.id_usuario,
-        coalesce(any_value(h.historico), []) as historico
+        coalesce(r.id_usuario, h.id_usuario) as id_usuario,
+        coalesce(h.historico, []) as historico
     ) as perfil_geral
-from perfil_por_unidade as p
-left join historico_por_usuario as h on p.id_usuario = h.id_usuario
-group by p.id_usuario
+from registros_por_usuario as r
+full outer join historico_por_usuario as h
+    on r.id_usuario = h.id_usuario
