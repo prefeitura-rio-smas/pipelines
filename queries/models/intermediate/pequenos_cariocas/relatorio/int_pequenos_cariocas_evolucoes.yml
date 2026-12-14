@@ -1,0 +1,20 @@
+version: 2
+
+models:
+  - name: int_pequenos_cariocas_evolucoes
+    description: |
+      Evoluções do instrumento Pequenos Cariocas (código 20) nas 10 CRAS.
+      Reaproveita fct_evolucoes + dim_usuarios/dim_familias/dim_unidades.
+      Grão: 1 linha por evolução familiar (id_evolucao).
+    columns:
+      - name: seqevopac
+        description: "ID da evolução familiar (id_evolucao)."
+        tests: [unique, not_null]
+      - name: seqpac
+        description: "Usuário que registrou/recebeu a evolução."
+      - name: cpf_rf
+        description: "CPF do responsável familiar (formatado)."
+      - name: formulario
+        description: "Título do formulário (<h3>)."
+      - name: tipo_atendimento
+        description: "Rótulo curto do formulário."

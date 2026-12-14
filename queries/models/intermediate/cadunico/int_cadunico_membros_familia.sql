@@ -53,6 +53,9 @@ ic as (
         localidade,
         numero_logradouro,
         complemento,
+        complemento_adicional,
+        refencia_logradouro,
+        unidade_territorial,
         estado_cadastro,
         data_atualizacao,
 
@@ -146,6 +149,9 @@ select
     ic.numero_logradouro,
     ic.complemento,
     ic.localidade,
+    coalesce(ic.unidade_territorial, ic.localidade) as unidade_territorial,
+    ic.refencia_logradouro,
+    ic.complemento_adicional,
     ic.estado_cadastro,
     ic.data_atualizacao,
 

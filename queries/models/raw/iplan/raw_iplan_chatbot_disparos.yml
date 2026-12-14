@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: raw_iplan_chatbot_disparos
+    description: "Disparos de WhatsApp do CRM (fct_chatbot), 1 linha por disparo."
+    columns:
+      - name: id_disparo
+        description: "Identificador do disparo."
+      - name: nome_hsm
+        description: "Template da mensagem (campanha)."
+      - name: cpf
+        description: "CPF do contato que recebeu o disparo."
+      - name: foi_respondida
+        description: "Indica se o contato respondeu à mensagem."

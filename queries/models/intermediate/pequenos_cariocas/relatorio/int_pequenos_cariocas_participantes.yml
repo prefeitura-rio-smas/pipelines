@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: int_pequenos_cariocas_participantes
+    description: |
+      Participante do app Pequenos Cariocas (1 linha por membro) enriquecido com
+      a atribuição do prontuário (próprios x RF x família). Reaproveita
+      int_cadunico_membros_familia, seeds de território e dim_unidades.
+    columns:
+      - name: id_membro_familia
+        tests: [unique, not_null]
+      - name: id_familia
+        tests: [not_null]
+      - name: nome_cras
+        description: "CRAS atribuído pelo bairro do app (CadÚnico via CRM)."
+      - name: cas
+        description: "CAS (3, 5 ou 6) derivada do CRAS."
+      - name: cpf_rf_cadun_formatado
+        description: "CPF do RF do CadÚnico normalizado para 11 dígitos."
+      - name: qtd_atendimentos_pic
+        description: "Atendimentos atribuídos à criança: próprios + RF."
+      - name: qtd_atendimentos_proprios
+        description: "Atendimentos registrados no CPF do próprio membro."
+      - name: qtd_atendimentos_rf
+        description: "Atendimentos registrados no CPF do RF."
+      - name: qtd_atendimentos_familia
+        description: "Total da família (todas as evoluções pelo CPF do RF)."
+      - name: atendimento_proprio
+        description: "1 se há evolução registrada no CPF do próprio membro."
+      - name: atendimento_rf
+        description: "1 se há evolução registrada no CPF do RF da família."

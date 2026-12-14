@@ -1,0 +1,19 @@
+version: 2
+
+models:
+  - name: mart_pequenos_cariocas_evolucoes
+    description: |
+      Relatório Pequenos Cariocas no grão da evolução. 1 linha por evolução do
+      instrumento Pequenos Cariocas nas 10 CRAS. Inclui o status de participação
+      no PIC (Ativo/Inativo/Não participante).
+    columns:
+      - name: seqevopac
+        tests: [unique, not_null]
+      - name: seqpac
+        description: "Usuário da evolução."
+      - name: participacao_pic
+        description: "Ativo, Inativo ou Não participante (crosswalk CPF membro → RF)."
+      - name: CAS
+        description: "CAS da unidade que registrou a evolução (seed mapa_cras_cas)."
+      - name: tipo_atendimento
+        description: "Formulário do instrumento (Busca Ativa, Agendamento, etc.)."

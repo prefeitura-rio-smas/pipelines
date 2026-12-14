@@ -30,8 +30,8 @@
             when b.{{ cn }}_raw is not null
             then array(
                 select trim(x)
-                from unnest(split(b.{{ cn }}_raw, '{{ sep }}')) as x
-                where trim(x) != ''
+                from unnest(split(regexp_replace(b.{{ cn }}_raw, ';', '{{ sep }}'), '{{ sep }}')) as x
+                where trim(x) != '' and lower(trim(x)) != 'undefined'
             )
             else []
         end as {{ cn }}

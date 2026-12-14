@@ -1,0 +1,12 @@
+version: 2
+
+models:
+  - name: raw_iplan_pequenos_cariocas_protocolo_estado_atual
+    description: "Estado atual dos protocolos do Pequenos Cariocas (SMAS)."
+    columns:
+      - name: id_membro_familia
+        tests: [not_null]
+      - name: protocolo_id
+        tests: [not_null]
+      - name: protocolo_status
+        description: "Status do protocolo (irregular/atencao/regular/nao_aplica)."
