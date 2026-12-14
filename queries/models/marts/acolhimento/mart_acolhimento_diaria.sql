@@ -312,8 +312,8 @@ final as (
     left join unidades un    on a.id_unidade_sk = un.id_unidade_sk
     left join emails_planilha em on lower(trim(em.unidade_atendimento)) = lower(trim(un.nome_unidade))
     where usr.nome is not null
-      -- Decisão de negócio: acolhimento diário não inclui unidades "Moradia Primeiro".
-      and un.nome_tipo is distinct from 'Moradia Primeiro'
+    -- Decisão de negócio: acolhimento diário não inclui unidades "Moradia Primeiro".
+    and un.nome_tipo is distinct from 'Moradia Primeiro'
 )
 
 select
