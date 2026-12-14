@@ -1,5 +1,7 @@
-{{ config(materialized='view', tags=['pequenos_cariocas', 'daily']) }}
+{{ config(materialized='view', tags=['meta_ar_cpf', 'pequenos_cariocas']) }}
 
+-- View compartilhada: meta_ar_cpf (sync ArcGIS, 06:00) e relatório diário (10:00).
+-- O build diário a inclui como ancestral dos marts; não é materializada.
 -- Camada Raw: estado atual dos protocolos do Pequenos Cariocas.
 select
     id_membro_familia,
