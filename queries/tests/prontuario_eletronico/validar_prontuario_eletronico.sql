@@ -359,10 +359,11 @@ alta_permanencia_unidade_publicada as (
         max(m.tempo_permanencia_dias) as dias
     from {{ ref('prontuario_eletronico') }} as p
     cross join unnest(p.alta_complexidade.historico_mensal) as m
-    where coalesce(cast(p.id_unidade as string), '') not in (
-        select id_unidade
-        from unidades_moradia_primeiro
-    )
+    where
+        coalesce(cast(p.id_unidade as string), '') not in (
+            select u.id_unidade
+            from unidades_moradia_primeiro as u
+        )
     group by p.id_usuario, p.id_unidade, m.mes_referencia
 ),
 
@@ -400,10 +401,11 @@ alta_permanencia_publicada as (
         max(m.tempo_permanencia_dias) as dias
     from {{ ref('alta_complexidade') }} as p
     cross join unnest(p.historico_mensal) as m
-    where coalesce(cast(m.id_unidade as string), '') not in (
-        select id_unidade
-        from unidades_moradia_primeiro
-    )
+    where
+        coalesce(cast(m.id_unidade as string), '') not in (
+            select u.id_unidade
+            from unidades_moradia_primeiro as u
+        )
     group by p.id_usuario, m.id_unidade, m.id_ciclo, m.mes_referencia
 ),
 
@@ -417,10 +419,11 @@ alta_ciclos_publicados as (
         max(r.tempo_permanencia_dias) as dias
     from {{ ref('alta_complexidade') }} as p
     cross join unnest(p.registros) as r
-    where coalesce(cast(r.id_unidade as string), '') not in (
-        select id_unidade
-        from unidades_moradia_primeiro
-    )
+    where
+        coalesce(cast(r.id_unidade as string), '') not in (
+            select u.id_unidade
+            from unidades_moradia_primeiro as u
+        )
     group by p.id_usuario, r.id_unidade, r.id_ciclo
 ),
 
@@ -452,10 +455,11 @@ alta_resumo as (
             p.id_usuario = c.id_usuario
             and p.id_unidade = c.id_unidade
             and p.alta_complexidade.id_ciclo = c.id_ciclo
-    where coalesce(cast(p.id_unidade as string), '') not in (
-        select id_unidade
-        from unidades_moradia_primeiro
-    )
+    where
+        coalesce(cast(p.id_unidade as string), '') not in (
+            select u.id_unidade
+            from unidades_moradia_primeiro as u
+        )
 ),
 
 inconsistencias_paridade_alta as (
