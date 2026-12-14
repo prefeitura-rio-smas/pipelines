@@ -36,79 +36,85 @@ participacao_rf as (
     group by 1
 )
 
-select
-    seqevopac,
-    seqpac,
-    id_familia,
-    usuario as Usuario,
-    cpf,
-    nome_rf,
-    cpf_rf,
-    bairro as Bairro,
-    nome_profissional,
-    unidade,
-    data_evolucao,
-    formulario,
+select  -- noqa: ST06
+    base.seqevopac,
+    base.seqpac,
+    base.id_familia,
+    base.usuario as `Usuario`,
+    base.cpf,
+    base.nome_rf,
+    base.cpf_rf,
+    base.bairro as `Bairro`,
+    base.nome_profissional,
+    base.unidade,
+    base.data_evolucao,
+    base.formulario,
     coalesce(pm.status, prf.status, 'Não participante') as participacao_pic,
-    protocolo_lista,
-    busca_ativa_data,
-    busca_ativa_tipo_lista,
-    busca_ativa_familia_localizada,
-    motivo_nao_localizado_ou_agendado_lista,
-    agendamento_conseguiu_realizar,
-    agendamento_data,
-    atualizacao_cadunico_foi_atualizado,
-    atualizacao_cadunico_data_lista,
-    atualizacao_cadunico_motivo,
-    documentacao_opcao_selecionada,
-    alimentacao_outros_detalhado,
-    encaminhamentos_smas,
-    documentacao_civil_documentacao,
-    documentacao_civil_filiacao,
-    documentacao_civil_filiacao_completa,
-    documentacao_civil_interesse,
-    documentacao_civil_encaminhamentos,
-    tipo_atendimento,
-    cast(cas as string) as CAS,
+    base.protocolo_lista,
+    base.busca_ativa_data,
+    base.busca_ativa_tipo_lista,
+    base.busca_ativa_familia_localizada,
+    base.motivo_nao_localizado_ou_agendado_lista,
+    base.agendamento_conseguiu_realizar,
+    base.agendamento_data,
+    base.atualizacao_cadunico_foi_atualizado,
+    base.atualizacao_cadunico_data_lista,
+    base.atualizacao_cadunico_motivo,
+    base.documentacao_opcao_selecionada,
+    base.alimentacao_outros_detalhado,
+    base.encaminhamentos_smas,
+    base.documentacao_civil_documentacao,
+    base.documentacao_civil_filiacao,
+    base.documentacao_civil_filiacao_completa,
+    base.documentacao_civil_interesse,
+    base.documentacao_civil_encaminhamentos,
+    base.tipo_atendimento,
+    cast(base.cas as string) as CAS,  -- noqa: CP02
     case
-        when lower(trim(busca_ativa_tipo_lista[safe_offset(0)])) = 'domicílio'
-             and lower(trim(busca_ativa_familia_localizada)) = 'sim' then 1
+        when
+            lower(trim(base.busca_ativa_tipo_lista[safe_offset(0)])) = 'domicílio'
+            and lower(trim(base.busca_ativa_familia_localizada)) = 'sim'
+            then 1
         else 0
     end as tabela_busca_domicilio_sucesso,
     case
-        when lower(trim(motivo_nao_localizado_ou_agendado_lista[safe_offset(0)])) = 'endereço desatualizado' then 1
+        when lower(trim(base.motivo_nao_localizado_ou_agendado_lista[safe_offset(0)])) = 'endereço desatualizado' then 1
         else 0
     end as tabela_busca_motivo_endereco,
     case
-        when busca_ativa_familia_localizada = 'Não'
-             and motivo_nao_localizado_ou_agendado_lista[safe_offset(0)] = '' then 1
+        when
+            base.busca_ativa_familia_localizada = 'Não'
+            and base.motivo_nao_localizado_ou_agendado_lista[safe_offset(0)] = ''
+            then 1
         else 0
     end as tabela_busca_motivo_nao_informado,
     case
-        when lower(trim(motivo_nao_localizado_ou_agendado_lista[safe_offset(0)])) in (
+        when lower(trim(base.motivo_nao_localizado_ou_agendado_lista[safe_offset(0)])) in (
             'óbito', 'recusa', 'pessoa hospitalizada', 'pessoa privada de liberdade',
             'outros', 'mudança de município'
         ) then 1
         else 0
     end as tabela_busca_motivo_outros,
     case
-        when lower(trim(motivo_nao_localizado_ou_agendado_lista[safe_offset(0)])) = 'ligação não atendida / ligação não completada' then 1
+        when lower(trim(base.motivo_nao_localizado_ou_agendado_lista[safe_offset(0)])) = 'ligação não atendida / ligação não completada' then 1
         else 0
     end as tabela_busca_motivo_telefone,
     case
-        when lower(trim(motivo_nao_localizado_ou_agendado_lista[safe_offset(0)])) = 'número de telefone não pertence a pessoa' then 1
+        when lower(trim(base.motivo_nao_localizado_ou_agendado_lista[safe_offset(0)])) = 'número de telefone não pertence a pessoa' then 1
         else 0
     end as tabela_busca_motivo_telefone2,
     case
-        when lower(trim(busca_ativa_tipo_lista[safe_offset(0)])) = 'por telefone'
-             and lower(trim(busca_ativa_familia_localizada)) = 'sim' then 1
+        when
+            lower(trim(base.busca_ativa_tipo_lista[safe_offset(0)])) = 'por telefone'
+            and lower(trim(base.busca_ativa_familia_localizada)) = 'sim'
+            then 1
         else 0
     end as tabela_busca_telefone_sucesso,
     case
-        when lower(trim(formulario)) = '1. pequenos cariocas - busca ativa' then 1
+        when lower(trim(base.formulario)) = '1. pequenos cariocas - busca ativa' then 1
         else 0
     end as tabela_formulario_busca_ativa,
-    concat(email_cas, ',', email_unidade, ',', email_filtro) as email
+    concat(base.email_cas, ',', base.email_unidade, ',', base.email_filtro) as email
 from base
 left join participacao_membro as pm
     on base.cpf_norm = pm.cpf_norm

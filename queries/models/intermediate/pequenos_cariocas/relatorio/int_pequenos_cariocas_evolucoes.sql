@@ -8,23 +8,24 @@
 with base as (
     select
         e.id_evolucao,
-        coalesce(e.id_usuario, e.id_paciente_familia) as id_usuario,
         e.id_familia,
         e.id_unidade,
         e.id_profissional,
         e.data_evolucao,
-        trim(regexp_extract(e.descricao_evolucao, r'(?i)<h3[^>]*>(.*?)</h3>')) as formulario,
         un.nome_unidade,
-        un.email_unidade
+        un.email_unidade,
+        coalesce(e.id_usuario, e.id_paciente_familia) as id_usuario,
+        trim(regexp_extract(e.descricao_evolucao, r'(?i)<h3[^>]*>(.*?)</h3>')) as formulario
     from {{ ref('int_evolucoes') }} as e
     inner join {{ ref('dim_unidades') }} as un
         on e.id_unidade = un.id_unidade
-    where e.origem_modulo = 'familia'
-      and e.codigo_abrangencia in (20, 24)
-      and e.id_familia is not null
-      and e.descricao_evolucao like '%<h3>%'
-      and e.data_cancelamento is null
-      and un.nome_unidade in (select cras from {{ ref('mapa_cras_cas') }})
+    where
+        e.origem_modulo = 'familia'
+        and e.codigo_abrangencia in (20, 24)
+        and e.id_familia is not null
+        and e.descricao_evolucao like '%<h3>%'
+        and e.data_cancelamento is null
+        and un.nome_unidade in (select mc.cras from {{ ref('mapa_cras_cas') }} as mc)
 ),
 
 busca_ativa as (
@@ -123,11 +124,11 @@ filtro_email as (
         lower(trim(unidade_atendimento)) as nome_unidade,
         max(email) as email_filtro
     from {{ ref('raw_sheets_filtro_email_prontuario') }}
-    group by 1
+    group by lower(trim(unidade_atendimento))
 ),
 
 final as (
-    select
+    select  -- noqa: ST06
         b.id_evolucao as seqevopac,
         b.id_usuario as seqpac,
         b.id_familia,

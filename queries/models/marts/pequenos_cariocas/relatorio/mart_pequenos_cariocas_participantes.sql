@@ -17,8 +17,10 @@ doc_civil as (
         documentacao_civil_interesse,
         documentacao_civil_encaminhamentos
     from {{ ref('int_pequenos_cariocas_evolucoes') }}
-    where formulario = 'Documentação Civil'
-      and cpf_rf_norm is not null and cpf_rf_norm != ''
+    where
+        formulario = 'Documentação Civil'
+        and cpf_rf_norm is not null
+        and cpf_rf_norm != ''
     qualify row_number() over (
         partition by cpf_rf_norm
         order by data_evolucao desc, seqevopac desc
@@ -34,8 +36,8 @@ alvo_disparo as (
     select
         id_membro_familia,
         id_familia,
-        regexp_replace(coalesce(cpf, ''), r'\D', '') as cpf_norm,
-        cpf_rf_cadun_formatado as cpf_rf_norm
+        cpf_rf_cadun_formatado as cpf_rf_norm,
+        regexp_replace(coalesce(cpf, ''), r'\D', '') as cpf_norm
     from pic
     where protocolo_cadunico_atualizado = 'irregular'
 ),
@@ -53,7 +55,7 @@ receptores as (
         d.foi_respondida
     from alvo_disparo as a
     inner join chatbot as d
-        on d.cpf = a.cpf_norm or d.cpf = a.cpf_rf_norm
+        on a.cpf_norm = d.cpf or a.cpf_rf_norm = d.cpf
 ),
 
 familia_disparo as (
@@ -69,7 +71,7 @@ familia_disparo as (
     group by id_familia
 )
 
-select
+select  -- noqa: ST06
     j.id_familia,
     j.cpf,
     j.id_membro_familia,
@@ -92,12 +94,16 @@ select
     j.protocolo_acesso_cpf_certidao_nascimento,
     j.protocolo_acesso_alimentacao,
     case
-        when j.protocolo_cadunico_atualizado = 'irregular'
-             or j.protocolo_acesso_cpf_certidao_nascimento = 'irregular'
-             or j.protocolo_acesso_alimentacao = 'irregular' then 'irregular'
-        when j.protocolo_cadunico_atualizado = 'atencao'
-             or j.protocolo_acesso_cpf_certidao_nascimento = 'atencao'
-             or j.protocolo_acesso_alimentacao = 'atencao' then 'atencao'
+        when
+            j.protocolo_cadunico_atualizado = 'irregular'
+            or j.protocolo_acesso_cpf_certidao_nascimento = 'irregular'
+            or j.protocolo_acesso_alimentacao = 'irregular'
+            then 'irregular'
+        when
+            j.protocolo_cadunico_atualizado = 'atencao'
+            or j.protocolo_acesso_cpf_certidao_nascimento = 'atencao'
+            or j.protocolo_acesso_alimentacao = 'atencao'
+            then 'atencao'
         else 'regular'
     end as protocolos_smas,
     j.atendimento_prontuario,

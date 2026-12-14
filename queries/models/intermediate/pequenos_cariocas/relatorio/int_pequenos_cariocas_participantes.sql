@@ -47,7 +47,6 @@ bairro_cras as (
 base as (
     select
         app.id_familia,
-        regexp_replace(doc.cpf, r'(\d{3})(\d{3})(\d{3})(\d{2})', r'\1.\2.\3-\4') as cpf,
         app.id_membro_familia,
         app.nome,
         app.sexo,
@@ -66,6 +65,12 @@ base as (
         pr.protocolo_status,
         pr.protocolo_data_referencia,
         rf.nome as nome_rf_cadun,
+        rf.unidade_territorial as unidade_territorial_cadun,
+        rf.complemento as complemento_cadun,
+        rf.complemento_adicional as complemento_adicional_cadun,
+        rf.refencia_logradouro as refencia_logradouro_cadun,
+        rf.data_particao as data_referencia_cadun,
+        regexp_replace(doc.cpf, r'(\d{3})(\d{3})(\d{3})(\d{2})', r'\1.\2.\3-\4') as cpf,
         regexp_replace(rf.cpf, r'(\d{3})(\d{3})(\d{3})(\d{2})', r'\1.\2.\3-\4') as cpf_rf_cadun,
         lpad(regexp_replace(rf.cpf, r'[^0-9]', ''), 11, '0') as cpf_rf_cadun_formatado,
         concat(
@@ -74,18 +79,12 @@ base as (
                 when length(rf.telefone_1) = 10 and substr(rf.telefone_1, 3, 1) in ('2', '3', '4', '5') then rf.telefone_1
                 when length(rf.telefone_1) = 10 and substr(rf.telefone_1, 3, 1) not in ('6', '7', '8', '9') then concat(substr(rf.telefone_1, 1, 2), '9', substr(rf.telefone_1, 3))
                 when length(rf.telefone_1) = 11 and substr(rf.telefone_1, 3, 1) = '9' then rf.telefone_1
-                else null
             end
         ) as telefone_cadun,
-        rf.unidade_territorial as unidade_territorial_cadun,
         trim(regexp_replace(concat(
             coalesce(rf.logradouro_completo, ''), ' ',
             coalesce(cast(rf.numero_logradouro as string), '')
-        ), r'\s+', ' ')) as endereco_cadun,
-        rf.complemento as complemento_cadun,
-        rf.complemento_adicional as complemento_adicional_cadun,
-        rf.refencia_logradouro as refencia_logradouro_cadun,
-        rf.data_particao as data_referencia_cadun
+        ), r'\s+', ' ')) as endereco_cadun
     from endpoint as app
     inner join bairro_cras as mapa
         on trim(app.bairro) = mapa.bairro
@@ -95,12 +94,13 @@ base as (
         on app.id_familia = rf.id_familia
     left join protocolo as pr
         on app.id_membro_familia = pr.id_membro_familia
-    where pr.protocolo_secretaria = 'SMAS'
-      and pr.protocolo_status != 'nao_aplica'
+    where
+        pr.protocolo_secretaria = 'SMAS'
+        and pr.protocolo_status != 'nao_aplica'
 ),
 
 pequenos_cariocas as (
-    select
+    select  -- noqa: ST06
         id_familia,
         cpf,
         id_membro_familia,
@@ -145,7 +145,7 @@ filtro_email as (
         lower(trim(unidade_atendimento)) as nome_unidade,
         max(email) as email_filtro
     from {{ ref('raw_sheets_filtro_email_prontuario') }}
-    group by 1
+    group by lower(trim(unidade_atendimento))
 ),
 
 membro_base as (
@@ -179,7 +179,7 @@ pront_atribuido as (
         min(case when busca_ativa_familia_localizada = 'Sim' then busca_ativa_data end) as busca_ativa_data_menor
     from {{ ref('int_pequenos_cariocas_evolucoes') }}
     where cpf_rf_norm is not null and cpf_rf_norm != ''
-    group by 1, 2
+    group by cpf_rf_norm
 
     union all
 
@@ -195,9 +195,11 @@ pront_atribuido as (
         max(unidade) as unidade,
         min(case when busca_ativa_familia_localizada = 'Sim' then busca_ativa_data end) as busca_ativa_data_menor
     from {{ ref('int_pequenos_cariocas_evolucoes') }}
-    where cpf_norm is not null and cpf_norm != ''
-      and not eh_rf
-    group by 1, 2
+    where
+        cpf_norm is not null
+        and cpf_norm != ''
+        and not eh_rf
+    group by cpf_norm
 
     union all
 
@@ -213,25 +215,33 @@ pront_atribuido as (
         max(unidade) as unidade,
         min(case when busca_ativa_familia_localizada = 'Sim' then busca_ativa_data end) as busca_ativa_data_menor
     from {{ ref('int_pequenos_cariocas_evolucoes') }}
-    where cpf_rf_norm is not null and cpf_rf_norm != ''
-      and eh_rf
-    group by 1, 2
+    where
+        cpf_rf_norm is not null
+        and cpf_rf_norm != ''
+        and eh_rf
+    group by cpf_rf_norm
 ),
 
 pront_familia as (
-    select * from pront_atribuido where origem = 'familia'
+    select *
+    from pront_atribuido
+    where origem = 'familia'
 ),
 
 pront_membro as (
-    select * from pront_atribuido where origem = 'membro'
+    select *
+    from pront_atribuido
+    where origem = 'membro'
 ),
 
 pront_rf as (
-    select * from pront_atribuido where origem = 'rf'
+    select *
+    from pront_atribuido
+    where origem = 'rf'
 ),
 
 final as (
-    select
+    select  -- noqa: ST06
         j.*,
         case
             when pf.cpf is null then 'Família não atendida no Prontuário Carioca'
