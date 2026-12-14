@@ -175,12 +175,16 @@ jobs:
           # o defer dos demais inputs pesados (ex.: raw/cadunico e facts/marts).
           # A paridade de Alta Complexidade compara o prontuário com a mart de diárias.
           # No grafo afetado, atualize as duas saídas com a mesma fato diária no CI.
+          # O teste também valida o contrato/prontuário e a struct creas contra as
+          # relações de prod (deferidas): incluir os modelos do prontuário e creas
+          # garante que o CI use o schema da branch, não um baseline de prod stale.
           # --state resolve relativo ao --project-dir (queries/target-base).
           # --defer resolve upstream NÃO selecionado para as relações de prod (sem rebuild).
           # --favor-state: upstream não selecionado resolve SEMPRE para prod (dataset dedicado do PR ainda não existe).
           uv run dbt build \
             --select "state:modified+" "@state:modified,config.materialized:view" "@state:modified,path:models/intermediate/core" "@state:modified,path:models/marts/core/dimensions" \
             "@state:modified,fct_acolhimento_diaria" "@state:modified,alta_complexidade" "@state:modified,mart_acolhimento_diaria" \
+            "@state:modified,path:models/marts/prontuario_eletronico" "@state:modified,path:models/intermediate/creas" \
             --exclude "encaminhamentos_unidade" \
             --defer \
             --favor-state \
@@ -196,6 +200,7 @@ jobs:
           uv run dbt docs generate \
             --select "state:modified+" "@state:modified,config.materialized:view" "@state:modified,path:models/intermediate/core" "@state:modified,path:models/marts/core/dimensions" \
             "@state:modified,fct_acolhimento_diaria" "@state:modified,alta_complexidade" "@state:modified,mart_acolhimento_diaria" \
+            "@state:modified,path:models/marts/prontuario_eletronico" "@state:modified,path:models/intermediate/creas" \
             --exclude "encaminhamentos_unidade" \
             --defer \
             --favor-state \
