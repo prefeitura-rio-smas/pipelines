@@ -2,8 +2,8 @@
 -- Faz a explosao temporal via GENERATE_DATE_ARRAY (cada dia = 1 linha por ciclo)
 -- sobre int_acolhimento_ciclos. A fct_acolhimento_diaria (mart) adiciona as
 -- surrogate keys e os joins com dim_usuarios (cpf) e dim_unidades (tipo_publico).
--- Filtro: data_referencia <= current_date() (descarta datas futuras de ciclos em aberto
---   e ciclos corrompidos com data_entrada ~0202).
+-- Filtro: data_entrada >= 1980-01-01 (saneada em int_acolhimento_ciclos) e
+--   data_referencia <= current_date('America/Sao_Paulo').
 
 with ciclos as (
     select * from {{ ref('int_acolhimento_ciclos') }}
@@ -28,10 +28,12 @@ explodido as (
         unnest(
             generate_date_array(
                 c.data_entrada,
-                coalesce(c.data_saida, current_date())
+                coalesce(c.data_saida, current_date('America/Sao_Paulo'))
             )
         ) as data_referencia
-    where data_referencia <= current_date()
+    where
+        c.data_entrada >= date '1980-01-01'
+        and data_referencia <= current_date('America/Sao_Paulo')
 )
 
 select * from explodido

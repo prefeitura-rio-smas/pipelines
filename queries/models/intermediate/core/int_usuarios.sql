@@ -127,8 +127,8 @@ final as (
         det.renda_ativa,
         ativ.tipo_atividade_remunerada,
         case
-            when det.renda_ativa != 0 then "Sim"
-            else "Não"
+            when det.renda_ativa != 0 then 'Sim'
+            else 'Não'
         end as atvd_remunerada,
         {{ map_coluna_decisao_apoiada('det.numero_processo_decisao_apoiada') }} as flag_decisao_apoiada,
         {{ map_coluna_saude_mental('det.flag_saude_mental_comprometida') }} as flag_saude_mental_comprometida,
@@ -149,7 +149,7 @@ final as (
         sm.codigo_origem,
         ori.descricao_origem as origem_demanda,
         -- Enriquecimento com Structs e Flags
-        if(v.id_usuario is not null, "Sim", "Não") as flag_possui_violacao_direito,
+        if(v.id_usuario is not null, 'Sim', 'Não') as flag_possui_violacao_direito,
         v.violacoes,
         d.deficiencia,
         b.beneficio,
@@ -169,14 +169,17 @@ final as (
     left join deficiencias as d on base.id_paciente = d.id_usuario
     left join beneficios as b on base.id_paciente = b.id_usuario
     left join projetos as proj on base.id_paciente = proj.id_usuario
-    where upper(trim(base.nome)) not like "TESTE%"
+    where upper(trim(base.nome)) not like 'TESTE%'
 )
 
 select
     final.*,
     {{ idade_faixa("case when safe_cast(data_nascimento as date) <= current_date('America/Sao_Paulo') then " ~ calc_idade('safe_cast(data_nascimento as date)', "current_date('America/Sao_Paulo')") ~ " end") }} as idade_faixa,
     coalesce(drogas_por_usuario.drogas, []) as drogas,
-    informacoes_medicas.flag_uso_substancias_psicoativas
+    coalesce(
+        informacoes_medicas.flag_uso_substancias_psicoativas,
+        if(array_length(coalesce(drogas_por_usuario.drogas, [])) > 0, 'Sim', null)
+    ) as flag_uso_substancias_psicoativas
 from final
 left join drogas_por_usuario on final.id_usuario = drogas_por_usuario.id_usuario
 left join informacoes_medicas on final.id_usuario = informacoes_medicas.id_usuario

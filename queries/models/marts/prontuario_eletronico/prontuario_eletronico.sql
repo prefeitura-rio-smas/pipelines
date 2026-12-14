@@ -429,11 +429,11 @@ acolhimentos_mensais_por_unidade as (
         p.id_usuario,
         m.id_unidade,
         array_agg(
-            struct(m.id_ciclo, m.mes_referencia, m.tempo_permanencia_dias)
-            order by pos
+            struct(m.mes_referencia, m.tempo_permanencia_dias)
+            order by m.mes_referencia desc
         ) as historico_mensal
     from {{ ref('alta_complexidade') }} as p
-    cross join unnest(p.historico_mensal) as m with offset as pos
+    cross join unnest(p.historico_mensal_unidade) as m
     group by p.id_usuario, m.id_unidade
 ),
 
@@ -795,8 +795,21 @@ select
         perfil_alta.ultimo_ciclo.motivo_saida,
         perfil_alta.ultimo_ciclo.tempo_permanencia_dias,
         perfil_alta.id_familia,
-        coalesce(perfil_alta.flag_uso_substancias_psicoativas, 'Não informado') as flag_droga,
-        coalesce(perfil_alta.drogas, []) as drogas,
+        if(
+            perfil_alta.id_usuario is not null,
+            coalesce(perfil_alta.flag_uso_substancias_psicoativas, 'Não informado'),
+            cast(null as string)
+        ) as flag_droga,
+        (
+            select string_agg(distinct d.descricao, ', ' order by d.descricao)
+            from unnest(perfil_alta.drogas) as d
+            where nullif(trim(d.descricao), '') is not null
+        ) as drogas_descricao,
+        (
+            select string_agg(distinct d.categoria, ', ' order by d.categoria)
+            from unnest(perfil_alta.drogas) as d
+            where nullif(trim(d.categoria), '') is not null
+        ) as drogas_categoria,
         perfil_alta.ultimo_ciclo.mes_referencia,
         coalesce(perfil_alta.historico_mensal, []) as historico_mensal
     ) as alta_complexidade

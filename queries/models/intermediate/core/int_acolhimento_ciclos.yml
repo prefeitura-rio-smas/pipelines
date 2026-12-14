@@ -5,6 +5,7 @@ models:
     description: |
       Camada intermediate: acolhimentos institucionais por ciclo.
       Grão: 1 linha por id_ciclo (sem explosão temporal).
+      Exclui unidades de teste (via int_unidades), datas de entrada corrompidas (< 1980-01-01, futuras ou data de nascimento digitada antes de 2000) e higieniza data_saida futura como NULL.
       A fct_acolhimento_ciclos (mart) adiciona surrogate keys e joins de dimensão.
     columns:
       - name: id_ciclo

@@ -4,7 +4,7 @@
     'Educador social', 'Orientador social', 'Recepcionista'
 ] %}
 {% set cbos_tecnicos = ['Advogado', 'Assistente social', 'Pedagogo', 'Psicólogo'] %}
-{% set cbos_normalizados = cbos_recepcao + cbos_tecnicos + ['Entrevistador social', 'Tutor'] %}
+{% set cbos_normalizados = cbos_recepcao + cbos_tecnicos + ['Entrevistador social', 'Nutricionista', 'Tutor'] %}
 array(
     select as struct atendimento.* replace (
         (
@@ -21,18 +21,20 @@ array(
     cross join unnest([struct(
         array(
             select as struct profissional.* replace (
+                cbo.normalizado as cbo_principal_descricao,
                 cbo.normalizado as profissional_cbo,
                 case
                     when atendimento.tipo_atendimento_descricao like '%Recepção%'
-                        or profissional.id_profissional in unnest({{ ids_recepcao }})
+                        then 'Atendimento Recepção'
+                    when atendimento.tipo_atendimento_descricao like '%Tutor%'
+                        or atendimento.tipo_atendimento_descricao like '%Busca Ativa%'
+                        then 'Outros Atendimentos'
+                    when profissional.id_profissional in unnest({{ ids_recepcao }})
                         or (
                             atendimento.tipo_atendimento_descricao like '%CadÚnico%'
                             and cbo.normalizado in ('{{ cbos_recepcao | join("', '") }}')
                         )
                         then 'Atendimento Recepção'
-                    when atendimento.tipo_atendimento_descricao like '%Tutor%'
-                        or atendimento.tipo_atendimento_descricao like '%Busca Ativa%'
-                        then 'Outros Atendimentos'
                     when cbo.normalizado in ('{{ cbos_tecnicos | join("', '") }}')
                         then 'Atendimento Técnico'
                     else 'Outros Atendimentos'
@@ -41,6 +43,8 @@ array(
             from unnest(atendimento.profissionais) as profissional with offset as pos_profissional
             cross join unnest([struct(
                 case
+                    when starts_with(lower(trim(profissional.cbo_principal_descricao)), 'assistente admnistrativo')
+                        then 'Assistente administrativo'
                     {% for cbo in cbos_normalizados %}
                         when starts_with(lower(trim(profissional.cbo_principal_descricao)), '{{ cbo | lower }}')
                             then '{{ cbo }}'

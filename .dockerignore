@@ -29,7 +29,6 @@ queries/models/aux
 
 # Infra / editor / docs
 .github
-.devcontainer.json
 **/.vscode
 **/.idea
 **/.DS_Store
