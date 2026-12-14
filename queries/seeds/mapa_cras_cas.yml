@@ -1,0 +1,14 @@
+version: 2
+
+seeds:
+  - name: mapa_cras_cas
+    description: "De/para oficial CRAS → CAS → e-mail institucional, usado pelo relatório Pequenos Cariocas. Fonte: tabela acolherio.mapa_cras_cas da scheduled query legada."
+    columns:
+      - name: cras
+        tests: [unique, not_null]
+      - name: cas
+        tests: [not_null]
+      - name: cas_fmt
+        tests: [not_null]
+      - name: email_cas
+        tests: [not_null]

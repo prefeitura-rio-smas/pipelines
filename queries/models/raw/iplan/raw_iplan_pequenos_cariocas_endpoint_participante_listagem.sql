@@ -1,5 +1,7 @@
-{{ config(materialized='view', tags=['meta_ar_cpf']) }}
+{{ config(materialized='view', tags=['pequenos_cariocas', 'daily']) }}
 
+-- Camada Raw: endpoint de participantes do app Pequenos Cariocas.
+-- 1 linha por membro (id_membro_familia). Snapshot da listagem do app.
 select
     id_familia,
     id_membro_familia,

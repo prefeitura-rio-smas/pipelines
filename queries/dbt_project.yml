@@ -47,12 +47,18 @@ models:
         meta_ar_cpf:
           +materialized: ephemeral
           +tags: ["meta_ar_cpf"]
+        relatorio:
+          +materialized: table
+          +schema: "{{ 'core' if target.name == 'prod' else 'gerenciamento__dbt' }}"
 
       core:
         +materialized: table
         +schema: "{{ 'core' if target.name == 'prod' else 'gerenciamento__dbt' }}"
 
       cadunico:
+        +materialized: table
+
+      chatbot:
         +materialized: table
 
     marts:
@@ -101,3 +107,4 @@ models:
       poc_paif:
         +materialized: table
         +schema: "{{ 'marts' if target.name == 'prod' else 'relatorio' }}"
+

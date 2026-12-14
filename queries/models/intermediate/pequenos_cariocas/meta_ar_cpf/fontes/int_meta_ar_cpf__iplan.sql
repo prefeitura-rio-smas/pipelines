@@ -2,7 +2,7 @@
 
 with app as (
 
-    select * from {{ ref('raw_iplan__endpoint') }}
+    select * from {{ ref('raw_iplan_pequenos_cariocas_endpoint_participante_listagem') }}
 
 ),
 
@@ -15,7 +15,7 @@ part as (
 protocolo as (
 
     select *
-    from {{ ref('raw_iplan__protocolo') }}
+    from {{ ref('raw_iplan_pequenos_cariocas_protocolo_estado_atual') }}
     where protocolo_id = 'smas_acesso_cpf_certidao_nascimento'
 
 )
