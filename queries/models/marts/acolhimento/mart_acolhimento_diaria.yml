@@ -14,6 +14,11 @@ models:
       A explosão temporal e o filtro `data_referencia <= current_date()` ficam na fct_acolhimento_diaria.
       Esta mart faz apenas JOINs cosméticos com dims e CASEs de normalização para o BI.
 
+      Decisão de negócio (escopo exclusivo da mart): exclui unidades do tipo
+      "Moradia Primeiro" (`dim_unidades.nome_tipo = 'Moradia Primeiro'`, normalizado
+      como `tipo_unidade = 'Lares Cariocas'` na dim). O filtro não reflete upstream
+      (fct_acolhimento_diaria e dim_unidades seguem sem o recorte).
+
       Pendências conhecidas (não migradas nesta iteração):
         - `motivo_desligamento` (CASE normalizado): aguarda fonte canônica de labels.
         - `vagas_ocupadas`, `taxa_ocupacao`: outro domínio (ocupação), migração futura.
@@ -99,7 +104,7 @@ models:
       - name: unidade
         description: "Nome da unidade (alias para dim_unidades.nome_unidade)."
       - name: tipo_unidade
-        description: "Tipo da unidade em label de BI (Albergue, CRAS, etc). Coluna derivada da dim_unidades (fonte única — regra centralizada na dim)."
+        description: "Tipo da unidade em label de BI (Albergue, CRAS, etc). Coluna derivada da dim_unidades (fonte única — regra centralizada na dim). Unidades do tipo 'Moradia Primeiro' não aparecem nesta mart por decisão de negócio (filtro exclusivo da mart)."
       - name: classe
       - name: esfera
         description: "'Rede Pública' (Municipal), 'Rede Conveniada' ou outro valor bruto."
