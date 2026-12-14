@@ -1,0 +1,389 @@
+name: CI - Lint Auto-Fix
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'pipelines/**'
+      - 'queries/**'
+      - 'pyproject.toml'
+      - '.sqlfluff'
+
+concurrency:
+  group: ci-lint-autofix-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+# Menor privilégio no GITHUB_TOKEN: o push na branch do PR exige um token
+# dedicado (GitHub App ou Fine-Grained PAT) para que o novo commit re-dispare
+# os demais workflows do CI (CI - Lint, CI - Security, CI - Tests, CI - DBT,
+# CI - Recce). Push com GITHUB_TOKEN não re-dispara workflows e deixaria checks
+# obrigatórios pendentes no novo commit.
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  PYTHON_VERSION: '3.13'
+  BOT_NAME: 'lint-autofix[bot]'
+  BOT_EMAIL: 'lint-autofix[bot]@users.noreply.github.com'
+  BOT_MARKER: '[lint-autofix]'
+
+jobs:
+  lint-autofix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Nunca tentar dar push em PRs vindos de forks.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: Detect dedicated push token
+        id: token-mode
+        env:
+          HAS_APP_ID: ${{ secrets.LINT_BOT_APP_ID != '' }}
+          HAS_APP_KEY: ${{ secrets.LINT_BOT_APP_PRIVATE_KEY != '' }}
+          HAS_PAT: ${{ secrets.LINT_BOT_TOKEN != '' }}
+        shell: bash
+        run: |
+          if [[ "$HAS_APP_ID" == "true" && "$HAS_APP_KEY" == "true" ]]; then
+            echo "mode=app" >> "$GITHUB_OUTPUT"
+          elif [[ "$HAS_PAT" == "true" ]]; then
+            echo "mode=pat" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=dry-run" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mint GitHub App token
+        if: steps.token-mode.outputs.mode == 'app'
+        id: app-token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.LINT_BOT_APP_ID }}
+          private-key: ${{ secrets.LINT_BOT_APP_PRIVATE_KEY }}
+
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+          token: >-
+            ${{
+              steps.token-mode.outputs.mode == 'app' && steps.app-token.outputs.token
+              || (steps.token-mode.outputs.mode == 'pat' && secrets.LINT_BOT_TOKEN || secrets.GITHUB_TOKEN)
+            }}
+
+      - name: Guard against loops, protected branches, and stale HEAD
+        id: guard
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # 1) Nunca dar push em branches protegidas de base.
+          if [[ "$HEAD_REF" == "main" || "$HEAD_REF" == staging/* ]]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "reason=Branch de origem protegida ($HEAD_REF); auto-fix ignorado." >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # 2) Evitar loop infinito: ignorar commits já criados pelo próprio bot.
+          last_subject="$(git log -1 --pretty=%s)"
+          last_email="$(git log -1 --pretty=%ae)"
+          if [[ "$last_subject" == *"$BOT_MARKER"* || "$last_email" == "$BOT_EMAIL" ]]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "reason=Último commit já foi gerado pelo $BOT_NAME; pulando para evitar loop." >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # 3) Abortar se já existe um commit mais novo na branch do PR.
+          current_sha="$(git rev-parse HEAD)"
+          if [[ "$current_sha" != "$EXPECTED_HEAD_SHA" ]]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "reason=Branch já avançou além de $EXPECTED_HEAD_SHA (HEAD atual: $current_sha); o novo run assumirá." >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # 4) Garantir que o BASE_SHA está presente localmente para o merge-base.
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            git fetch --no-tags origin "$BASE_SHA"
+          fi
+
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          echo "reason=" >> "$GITHUB_OUTPUT"
+
+      - name: Install uv
+        if: steps.guard.outputs.skip != 'true'
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: '0.12.4'
+
+      - name: Set up Python
+        if: steps.guard.outputs.skip != 'true'
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Install Python dependencies (Ruff)
+        if: steps.guard.outputs.skip != 'true'
+        run: uv sync --all-extras --dev
+
+      - name: Install SQLFluff (jinja templater, offline)
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          uv tool install sqlfluff
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Run diff-only lint auto-fix (Ruff + SQLFluff)
+        if: steps.guard.outputs.skip != 'true'
+        id: autofix
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          TOKEN_MODE: ${{ steps.token-mode.outputs.mode }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          args=(
+            --base-sha "$BASE_SHA"
+            --ruff-cmd "uv run python -m ruff"
+            --sqlfluff-cmd "sqlfluff"
+            --report-json "$RUNNER_TEMP/lint-autofix-report.json"
+          )
+          if [[ "$TOKEN_MODE" == "dry-run" ]]; then
+            args+=(--dry-run)
+          fi
+
+          python3 .github/scripts/lint_autofix.py "${args[@]}"
+
+          fixed_count="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(len(d["fixed_files"]))' "$RUNNER_TEMP/lint-autofix-report.json")"
+          remaining_count="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["remaining_violations_count"])' "$RUNNER_TEMP/lint-autofix-report.json")"
+
+          echo "fixed_count=$fixed_count" >> "$GITHUB_OUTPUT"
+          echo "remaining_count=$remaining_count" >> "$GITHUB_OUTPUT"
+
+      - name: Commit and push auto-fixes to PR branch
+        if: >-
+          steps.guard.outputs.skip != 'true'
+          && steps.token-mode.outputs.mode != 'dry-run'
+          && steps.autofix.outputs.fixed_count != '0'
+        id: push
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Confirma que a branch remota não avançou enquanto o auto-fix rodava.
+          remote_sha="$(git ls-remote origin "refs/heads/${HEAD_REF}" | awk '{print $1}')"
+          if [[ -z "$remote_sha" || "$remote_sha" != "$EXPECTED_HEAD_SHA" ]]; then
+            echo "status=skipped-stale" >> "$GITHUB_OUTPUT"
+            echo "commit_sha=" >> "$GITHUB_OUTPUT"
+            echo "::notice::Branch '$HEAD_REF' recebeu novos commits durante o auto-fix; push ignorado."
+            exit 0
+          fi
+
+          # Faz stage SOMENTE dos arquivos explicitamente corrigidos pelo script.
+          mapfile -d '' -t fixed_files < <(
+            python3 -c 'import json,sys; [sys.stdout.write(p + "\0") for p in json.load(open(sys.argv[1]))["fixed_files"]]' \
+              "$RUNNER_TEMP/lint-autofix-report.json"
+          )
+
+          if ((${#fixed_files[@]} == 0)); then
+            echo "status=no-changes" >> "$GITHUB_OUTPUT"
+            echo "commit_sha=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git add -- "${fixed_files[@]}"
+
+          if git diff --cached --quiet; then
+            echo "status=no-changes" >> "$GITHUB_OUTPUT"
+            echo "commit_sha=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git config user.name "$BOT_NAME"
+          git config user.email "$BOT_EMAIL"
+          git commit -m "style(lint): auto-fix ruff/sqlfluff $BOT_MARKER"
+
+          if git push origin "HEAD:refs/heads/${HEAD_REF}"; then
+            new_sha="$(git rev-parse --short HEAD)"
+            echo "status=pushed" >> "$GITHUB_OUTPUT"
+            echo "commit_sha=$new_sha" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=push-rejected" >> "$GITHUB_OUTPUT"
+            echo "commit_sha=" >> "$GITHUB_OUTPUT"
+            echo "::notice::Push rejeitado (branch provavelmente atualizada em paralelo); o novo run assumirá."
+          fi
+
+      - name: Write job summary and update PR comment
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          TOKEN_MODE: ${{ steps.token-mode.outputs.mode }}
+          GUARD_SKIP: ${{ steps.guard.outputs.skip }}
+          GUARD_REASON: ${{ steps.guard.outputs.reason }}
+          PUSH_STATUS: ${{ steps.push.outputs.status }}
+          PUSH_SHA: ${{ steps.push.outputs.commit_sha }}
+          REPORT_PATH: ${{ runner.temp }}/lint-autofix-report.json
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 - <<'PYTHON'
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+
+          marker = "<!-- ci-lint-autofix-bot -->"
+          token_mode = os.environ.get("TOKEN_MODE", "")
+          guard_skip = os.environ.get("GUARD_SKIP", "")
+          guard_reason = os.environ.get("GUARD_REASON", "")
+          push_status = os.environ.get("PUSH_STATUS", "")
+          push_sha = os.environ.get("PUSH_SHA", "")
+          report_path = Path(os.environ.get("REPORT_PATH", ""))
+          summary_path = Path(os.environ["GITHUB_STEP_SUMMARY"])
+
+          lines: list[str] = ["## 🤖 CI - Lint Auto-Fix", ""]
+
+          if guard_skip == "true":
+              lines.append(f"- **Status**: ignorado ({guard_reason})")
+              summary_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+              raise SystemExit(0)
+
+          if not report_path.is_file():
+              lines.append("- **Status**: relatório não gerado (falha em etapa anterior).")
+              summary_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+              raise SystemExit(0)
+
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          fixed_files = report.get("fixed_files", [])
+          remaining_count = report.get("remaining_violations_count", 0)
+          warnings = report.get("warnings", [])
+          results = report.get("results", [])
+
+          if token_mode == "dry-run":
+              lines.append(
+                  "- **Modo**: `dry-run` (nenhum token dedicado configurado — "
+                  "configure os secrets `LINT_BOT_APP_ID` + `LINT_BOT_APP_PRIVATE_KEY` "
+                  "ou `LINT_BOT_TOKEN` para habilitar push automático que re-dispara o CI)."
+              )
+          elif push_status == "pushed":
+              lines.append(
+                  f"- **Status**: correções aplicadas e commitadas em `{push_sha}` "
+                  "(os checks do CI serão re-executados automaticamente)."
+              )
+          elif push_status in ("skipped-stale", "push-rejected"):
+              lines.append(
+                  "- **Status**: push ignorado porque a branch do PR recebeu "
+                  "novos commits em paralelo."
+              )
+          elif fixed_files:
+              lines.append("- **Status**: correções identificadas (sem push).")
+          else:
+              lines.append("- **Status**: nenhuma correção automática necessária.")
+
+          lines.append(
+              f"- **Arquivos analisados (diff-only)**: {report.get('checked_files_count', 0)}"
+          )
+          lines.append(f"- **Arquivos corrigidos**: {len(fixed_files)}")
+          lines.append(
+              f"- **Violações restantes nas linhas do PR**: {remaining_count}"
+          )
+
+          if fixed_files:
+              lines.append("")
+              lines.append("### Arquivos corrigidos")
+              for res in results:
+                  if res.get("changed"):
+                      codes = ", ".join(f"`{c}`" for c in res.get("fixed_codes", []))
+                      lines.append(
+                          f"- `{res['path']}` ({res['linter']}): {codes or 'ajustes aplicados'}"
+                      )
+
+          if remaining_count > 0:
+              lines.append("")
+              lines.append("### Violações restantes (requerem ajuste manual)")
+              shown = 0
+              for res in results:
+                  for viol in res.get("remaining_violations", []):
+                      if shown < 30:
+                          lines.append(
+                              f"- `{res['path']}:L{viol['line']}` `{viol['code']}` — {viol['message']}"
+                          )
+                      shown += 1
+              if shown > 30:
+                  lines.append(f"- ... e mais {shown - 30} violação(ões) nos logs do job.")
+
+          if warnings:
+              lines.append("")
+              lines.append("### Avisos")
+              for w in warnings:
+                  lines.append(f"- `{w['path']}` ({w['linter']}): {w['warning']}")
+
+          body = "\n".join(lines) + "\n"
+          summary_path.write_text(body, encoding="utf-8")
+
+          # Comentário consolidado no PR (sem spam): só cria/atualiza se houve
+          # push, sobraram violações manuais, ou já existe um comentário anterior
+          # do bot para atualizar como limpo.
+          repo = os.environ["REPO"]
+          pr_number = os.environ["PR_NUMBER"]
+          list_proc = subprocess.run(
+              [
+                  "gh",
+                  "api",
+                  f"repos/{repo}/issues/{pr_number}/comments",
+                  "--paginate",
+                  "--jq",
+                  f'.[] | select(.body | contains("{marker}")) | .id',
+              ],
+              text=True,
+              capture_output=True,
+              check=False,
+          )
+          existing_ids = [
+              cid.strip()
+              for cid in list_proc.stdout.splitlines()
+              if cid.strip().isdigit()
+          ]
+          should_comment = (
+              push_status == "pushed"
+              or remaining_count > 0
+              or bool(existing_ids)
+          )
+          if not should_comment:
+              raise SystemExit(0)
+
+          comment_body = f"{marker}\n{body}"
+          if existing_ids:
+              comment_id = existing_ids[-1]
+              subprocess.run(
+                  [
+                      "gh",
+                      "api",
+                      "-X",
+                      "PATCH",
+                      f"repos/{repo}/issues/comments/{comment_id}",
+                      "-f",
+                      f"body={comment_body}",
+                  ],
+                  check=False,
+              )
+          else:
+              subprocess.run(
+                  [
+                      "gh",
+                      "api",
+                      "-X",
+                      "POST",
+                      f"repos/{repo}/issues/{pr_number}/comments",
+                      "-f",
+                      f"body={comment_body}",
+                  ],
+                  check=False,
+              )
+          PYTHON
