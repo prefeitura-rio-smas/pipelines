@@ -14,6 +14,11 @@
 -- A explosão temporal e a filtragem data_referencia <= current_date() ficam na
 -- fct_acolhimento_diaria; esta mart só JOINs com dim_usuarios/dim_unidades
 -- (campos cosméticos: escolaridade, bairro, eixo, e-mails, etc.) + CASEs.
+--
+-- Decisão de negócio (escopo exclusivo da mart): excluir unidades do tipo
+-- "Moradia Primeiro" (dim_unidades.nome_tipo; na dim esse tipo recebe o label
+-- tipo_unidade = 'Lares Cariocas'). O filtro não sobe para a fct_acolhimento_diaria
+-- nem para a dim_unidades — upstream permanece intacto.
 
 with diaria as (
     select * from {{ ref('fct_acolhimento_diaria') }}
@@ -307,6 +312,8 @@ final as (
     left join unidades un    on a.id_unidade_sk = un.id_unidade_sk
     left join emails_planilha em on lower(trim(em.unidade_atendimento)) = lower(trim(un.nome_unidade))
     where usr.nome is not null
+    -- Decisão de negócio: acolhimento diário não inclui unidades "Moradia Primeiro".
+    and un.nome_tipo is distinct from 'Moradia Primeiro'
 )
 
 select
