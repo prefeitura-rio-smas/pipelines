@@ -1,4 +1,4 @@
-{{ config(materialized='table', tags=['daily']) }}
+{{ config(materialized='table', tags=['pequenos_cariocas', 'daily']) }}
 
 -- Camada Intermediate: tratamento principal dos disparos de WhatsApp do chatbot
 -- (CRM/Salesforce). Genérico: o recorte de campanha fica nos consumidores.
