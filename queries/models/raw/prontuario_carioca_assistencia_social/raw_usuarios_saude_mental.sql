@@ -19,4 +19,6 @@ with source as (
     from {{ source('brutos_acolherio_staging', 'gh_pacientes_sm') }}
 )
 
-select * from source
+-- Airbyte reproduziu linha idêntica para o mesmo seqpacsm em um sync full-refresh;
+-- distinct mantém o grão 1:1 por paciente sem alterar a tabela staging da origem.
+select distinct * from source

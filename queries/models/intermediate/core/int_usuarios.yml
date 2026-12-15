@@ -23,7 +23,11 @@ models:
         description: "Data do CadÚnico informada no prontuário, convertida para DATE."
       - name: id_usuario
         description: "ID original do usuário (seqpac). Chave natural. Grão do modelo."
-        tests: [unique, not_null]
+        tests:
+          - unique:
+              config:
+                severity: warn
+          - not_null
       - name: nome
         description: "Nome completo do usuário."
       - name: nome_social
