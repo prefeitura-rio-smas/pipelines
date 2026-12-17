@@ -8,9 +8,9 @@
 ] %}
 
 with
--- 1. Isolamento de unidades nas listas aninhadas e no ciclo selecionado
+-- 1. Isolamento de unidades nas listas aninhadas
 inconsistencias_unidades as (
-    {% for lista in ['projetos_sociais', 'atendimentos.registros', 'evolucoes.registros', 'centro_pop.registros', 'centro_pop.historico_mensal', 'creas.registros'] %}
+    {% for lista in ['projetos_sociais', 'atendimentos.registros', 'evolucoes.registros', 'centro_pop.registros', 'centro_pop.historico_mensal', 'creas.registros', 'alta_complexidade'] %}
         select
             'unidade_inconsistente_{{ lista }}' as tipo_validacao,
             cast(p.usuario.id_usuario as string) as identificador,
@@ -20,19 +20,8 @@ inconsistencias_unidades as (
             ) as motivo
         from {{ ref('prontuario_eletronico') }} as p, unnest(p.{{ lista }}) as r
         where p.id_unidade != coalesce(cast(r.id_unidade as string), '')
-        union all
+        {% if not loop.last %}union all{% endif %}
     {% endfor %}
-    select
-        'unidade_inconsistente_alta_complexidade' as tipo_validacao,
-        p.id_usuario_unidade as identificador,
-        concat(
-            'id_unidade_linha=', p.id_unidade,
-            ' vs id_unidade_ciclo=', coalesce(cast(p.alta_complexidade.id_unidade as string), '')
-        ) as motivo
-    from {{ ref('prontuario_eletronico') }} as p
-    where
-        p.alta_complexidade.id_ciclo is not null
-        and p.id_unidade != coalesce(cast(p.alta_complexidade.id_unidade as string), '')
 ),
 
 -- 2. Coerência de contadores e arrays no histórico mensal Centro POP
@@ -245,10 +234,11 @@ inconsistencias_traducoes_alta as (
     union all
     select
         'motivo_saida_sem_traducao' as tipo_validacao,
-        p.id_usuario_unidade as identificador,
-        concat('motivo_saida=', p.alta_complexidade.motivo_saida) as motivo
+        concat(p.id_usuario_unidade, ':', coalesce(a.id_ciclo, 'NULL'), ':', coalesce(a.mes_referencia, 'NULL')) as identificador,
+        concat('motivo_saida=', a.motivo_saida) as motivo
     from {{ ref('prontuario_eletronico') }} as p
-    where length(trim(coalesce(p.alta_complexidade.motivo_saida, ''))) = 1
+    cross join unnest(p.alta_complexidade) as a
+    where length(trim(coalesce(a.motivo_saida, ''))) = 1
     union all
     select
         'motivo_saida_registro_sem_traducao' as tipo_validacao,
@@ -258,74 +248,80 @@ inconsistencias_traducoes_alta as (
     where length(trim(coalesce(r.motivo_saida, ''))) = 1
     union all
     select
-        'flag_droga_fora_do_dominio' as tipo_validacao,
-        p.id_usuario_unidade as identificador,
+        'alta_complexidade_campo_nulo_ou_invalido' as tipo_validacao,
         concat(
-            'id_ciclo=', coalesce(cast(p.alta_complexidade.id_ciclo as string), 'NULL'),
-            ' | flag_droga=', coalesce(p.alta_complexidade.flag_droga, 'NULL')
+            p.id_usuario_unidade, ':',
+            coalesce(a.id_ciclo, 'NULL'), ':',
+            coalesce(a.mes_referencia, 'NULL')
+        ) as identificador,
+        concat(
+            'status=', coalesce(a.status_acolhimento, 'NULL'),
+            ' | flag_droga=', coalesce(a.flag_droga, 'NULL'),
+            ' | dias=', coalesce(a.tempo_permanencia_dias, 'NULL')
         ) as motivo
     from {{ ref('prontuario_eletronico') }} as p
+    cross join unnest(p.alta_complexidade) as a
     where
-        (
-            p.alta_complexidade.id_ciclo is not null
-            and (
-                p.alta_complexidade.flag_droga is null
-                or p.alta_complexidade.flag_droga not in ('Sim', 'Não', 'Não informado')
-            )
-        )
-        or (
-            p.alta_complexidade.id_ciclo is null
-            and (
-                p.alta_complexidade.flag_droga is not null
-                or p.alta_complexidade.drogas_descricao is not null
-                or p.alta_complexidade.drogas_categoria is not null
-            )
-        )
+        a.id_ciclo is null
+        or a.id_unidade is null
+        or a.nome_unidade is null
+        or a.data_entrada is null
+        or a.data_saida is null
+        or a.status_acolhimento is null
+        or a.motivo_saida is null
+        or a.tempo_permanencia_dias is null
+        or a.id_familia is null
+        or a.flag_droga is null
+        or a.drogas_descricao is null
+        or a.drogas_categoria is null
+        or a.mes_referencia is null
+        or nullif(a.id_ciclo, '') is null
+        or nullif(a.id_unidade, '') is null
+        or nullif(trim(a.nome_unidade), '') is null
+        or nullif(a.data_entrada, '') is null
+        or nullif(a.mes_referencia, '') is null
+        or nullif(a.tempo_permanencia_dias, '') is null
+        or a.status_acolhimento not in ('Acolhido', 'Desligado')
+        or a.flag_droga not in ('Sim', 'Não', 'Não informado')
     union all
     select
         'flag_droga_inconsistente_com_drogas' as tipo_validacao,
-        p.id_usuario_unidade as identificador,
+        concat(p.id_usuario_unidade, ':', coalesce(a.id_ciclo, 'NULL'), ':', coalesce(a.mes_referencia, 'NULL')) as identificador,
         concat(
-            'flag_droga=', coalesce(p.alta_complexidade.flag_droga, 'NULL'),
-            ' | drogas=', coalesce(p.alta_complexidade.drogas_descricao, 'NULL')
+            'flag_droga=', coalesce(a.flag_droga, 'NULL'),
+            ' | drogas=', coalesce(a.drogas_descricao, 'NULL')
         ) as motivo
     from {{ ref('prontuario_eletronico') }} as p
+    cross join unnest(p.alta_complexidade) as a
     where
-        p.alta_complexidade.drogas_descricao is not null
-        and p.alta_complexidade.flag_droga = 'Não informado'
+        nullif(a.drogas_descricao, '') is not null
+        and a.flag_droga = 'Não informado'
     union all
     select
         'motivo_saida_desligado_nulo' as tipo_validacao,
-        p.id_usuario_unidade as identificador,
-        concat('id_ciclo=', cast(p.alta_complexidade.id_ciclo as string)) as motivo
+        concat(p.id_usuario_unidade, ':', coalesce(a.id_ciclo, 'NULL'), ':', coalesce(a.mes_referencia, 'NULL')) as identificador,
+        concat('id_ciclo=', coalesce(a.id_ciclo, 'NULL')) as motivo
     from {{ ref('prontuario_eletronico') }} as p
+    cross join unnest(p.alta_complexidade) as a
     where
-        p.alta_complexidade.status_acolhimento = 'Desligado'
-        and nullif(trim(p.alta_complexidade.motivo_saida), '') is null
-    union all
-    select
-        'nome_unidade_alta_nulo' as tipo_validacao,
-        p.id_usuario_unidade as identificador,
-        concat('id_unidade=', coalesce(cast(p.alta_complexidade.id_unidade as string), 'NULL')) as motivo
-    from {{ ref('prontuario_eletronico') }} as p
-    where
-        p.alta_complexidade.id_ciclo is not null
-        and nullif(trim(p.alta_complexidade.nome_unidade), '') is null
+        a.status_acolhimento = 'Desligado'
+        and nullif(trim(a.motivo_saida), '') is null
     union all
     select
         'datas_alta_corrompidas' as tipo_validacao,
-        p.id_usuario_unidade as identificador,
+        concat(p.id_usuario_unidade, ':', coalesce(a.id_ciclo, 'NULL'), ':', coalesce(a.mes_referencia, 'NULL')) as identificador,
         concat(
-            'entrada=', coalesce(cast(p.alta_complexidade.data_entrada as string), 'NULL'),
-            ' | saida=', coalesce(cast(p.alta_complexidade.data_saida as string), 'NULL')
+            'entrada=', coalesce(a.data_entrada, 'NULL'),
+            ' | saida=', coalesce(a.data_saida, 'NULL')
         ) as motivo
     from {{ ref('prontuario_eletronico') }} as p
+    cross join unnest(p.alta_complexidade) as a
     where
-        p.alta_complexidade.data_entrada < date '1980-01-01'
-        or p.alta_complexidade.data_saida > current_date('America/Sao_Paulo')
+        safe_cast(nullif(a.data_entrada, '') as date) < date '1980-01-01'
+        or safe_cast(nullif(a.data_saida, '') as date) > current_date('America/Sao_Paulo')
         or (
-            p.alta_complexidade.data_saida is not null
-            and p.alta_complexidade.data_saida < p.alta_complexidade.data_entrada
+            nullif(a.data_saida, '') is not null
+            and safe_cast(nullif(a.data_saida, '') as date) < safe_cast(nullif(a.data_entrada, '') as date)
         )
 ),
 
@@ -338,33 +334,22 @@ unidades_moradia_primeiro as (
     where nome_tipo = 'Moradia Primeiro'
 ),
 
-alta_permanencia_unidade_esperada as (
-    select
-        cast(d.seqpac as string) as id_usuario,
-        coalesce(cast(c.id_unidade as string), '') as id_unidade,
-        date_trunc(d.data_referencia, month) as mes_referencia,
-        count(distinct d.data_referencia) as dias
-    from {{ ref('mart_acolhimento_diaria') }} as d
-    left join {{ ref('raw_usuarios_acolhimentos') }} as c
-        on d.seqpac = c.id_usuario and d.seqciclo = c.id_ciclo
-    group by d.seqpac, c.id_unidade, mes_referencia
-),
-
-alta_permanencia_unidade_publicada as (
+alta_permanencia_pe_publicada as (
     select
         p.id_usuario,
         p.id_unidade,
-        m.mes_referencia,
+        safe_cast(nullif(m.id_ciclo, '') as int64) as id_ciclo,
+        safe_cast(nullif(m.mes_referencia, '') as date) as mes_referencia,
         count(*) as registros,
-        max(m.tempo_permanencia_dias) as dias
+        max(safe_cast(nullif(m.tempo_permanencia_dias, '') as int64)) as dias
     from {{ ref('prontuario_eletronico') }} as p
-    cross join unnest(p.alta_complexidade.historico_mensal) as m
+    cross join unnest(p.alta_complexidade) as m
     where
         coalesce(cast(p.id_unidade as string), '') not in (
             select u.id_unidade
             from unidades_moradia_primeiro as u
         )
-    group by p.id_usuario, p.id_unidade, m.mes_referencia
+    group by p.id_usuario, p.id_unidade, id_ciclo, mes_referencia
 ),
 
 alta_permanencia_esperada as (
@@ -434,31 +419,21 @@ alta_unidades_esperadas as (
     from alta_ciclos_esperados
 ),
 
-alta_resumo as (
+alta_presenca_unidades as (
     select
         p.id_usuario,
         p.id_unidade,
-        p.alta_complexidade.id_ciclo,
-        p.alta_complexidade.mes_referencia,
-        p.alta_complexidade.tempo_permanencia_dias as dias,
-        c.mes_referencia as mes_esperado,
-        c.dias as dias_esperados,
-        array_length(p.alta_complexidade.historico_mensal) as qtd_meses,
+        array_length(p.alta_complexidade) as qtd_itens,
         (u.id_usuario is not null) as possui_ciclo_esperado
     from {{ ref('prontuario_eletronico') }} as p
     left join alta_unidades_esperadas as u
         on
             p.id_usuario = u.id_usuario
             and p.id_unidade = u.id_unidade
-    left join alta_ciclos_esperados as c
-        on
-            p.id_usuario = c.id_usuario
-            and p.id_unidade = c.id_unidade
-            and p.alta_complexidade.id_ciclo = c.id_ciclo
     where
         coalesce(cast(p.id_unidade as string), '') not in (
-            select u.id_unidade
-            from unidades_moradia_primeiro as u
+            select mp.id_unidade
+            from unidades_moradia_primeiro as mp
         )
 ),
 
@@ -468,6 +443,7 @@ inconsistencias_paridade_alta as (
         concat(
             coalesce(e.id_usuario, p.id_usuario), ':',
             coalesce(e.id_unidade, p.id_unidade), ':',
+            cast(coalesce(e.id_ciclo, p.id_ciclo) as string), ':',
             cast(coalesce(e.mes_referencia, p.mes_referencia) as string)
         ) as identificador,
         concat(
@@ -475,11 +451,12 @@ inconsistencias_paridade_alta as (
             ' vs dias_publicados=', coalesce(cast(p.dias as string), 'NULL'),
             ' | registros=', coalesce(cast(p.registros as string), 'NULL')
         ) as motivo
-    from alta_permanencia_unidade_esperada as e
-    full join alta_permanencia_unidade_publicada as p
+    from alta_permanencia_esperada as e
+    full join alta_permanencia_pe_publicada as p
         on
             e.id_usuario = p.id_usuario
             and e.id_unidade = p.id_unidade
+            and e.id_ciclo = p.id_ciclo
             and e.mes_referencia = p.mes_referencia
     where e.dias is null or p.registros is distinct from 1 or p.dias is distinct from e.dias
     union all
@@ -532,21 +509,16 @@ inconsistencias_paridade_alta as (
         or p.mes_referencia is distinct from e.mes_referencia
     union all
     select
-        'alta_complexidade_resumo' as tipo_validacao,
-        concat(id_usuario, ':', id_unidade, ':', coalesce(cast(id_ciclo as string), 'NULL')) as identificador,
+        'alta_complexidade_presenca_unidades' as tipo_validacao,
+        concat(id_usuario, ':', id_unidade) as identificador,
         concat(
-            'dias_esperados=', coalesce(cast(dias_esperados as string), 'NULL'),
-            ' vs dias_publicados=', coalesce(cast(dias as string), 'NULL'),
-            ' | mes_esperado=', coalesce(cast(mes_esperado as string), 'NULL'),
-            ' vs mes_publicado=', coalesce(cast(mes_referencia as string), 'NULL'),
+            'qtd_itens=', coalesce(cast(qtd_itens as string), 'NULL'),
             ' | possui_ciclo_esperado=', cast(possui_ciclo_esperado as string)
         ) as motivo
-    from alta_resumo
+    from alta_presenca_unidades
     where
-        (id_ciclo is null and (possui_ciclo_esperado or qtd_meses > 0))
-        or (id_ciclo is not null and (not possui_ciclo_esperado or qtd_meses = 0))
-        or mes_referencia is distinct from mes_esperado
-        or dias is distinct from dias_esperados
+        (not possui_ciclo_esperado and coalesce(qtd_itens, 0) > 0)
+        or (possui_ciclo_esperado and coalesce(qtd_itens, 0) = 0)
 ),
 
 -- 8. Classificação após o ranking, com preservação da ordem e dos dados originais.
