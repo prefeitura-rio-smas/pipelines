@@ -1,29 +1,26 @@
 {%- macro drop_pr_staging_schemas(PR_number) %}
+{% set pr_str = (PR_number | string | trim) %}
+{% if not pr_str %}
+{{ exceptions.raise_compiler_error('drop_pr_staging_schemas: PR_number não pode ser vazio.') }}
+{% endif %}
 
-    {% set pr_cleanup_query %}
-        with pr_staging_schemas as (
-            select schema_name
-            from `rj-smas-dev`.`region-us`.INFORMATION_SCHEMA.SCHEMATA
-            where
-            schema_name like 'ci_'||{{ PR_number }}||'__%'
-        )
+{% set prefix = 'ci_' ~ pr_str ~ '__' %}
+{% set schemas = adapter.list_schemas(target.database) %}
+{% set schemas_to_drop = [] %}
 
-        select
-            'drop schema if exists '||schema_name||' cascade;' as drop_command
-        from pr_staging_schemas
-    {% endset %}
+{% for schema_name in schemas %}
+{% if schema_name.startswith(prefix) %}
+{% do schemas_to_drop.append(schema_name) %}
+{% endif %}
+{% endfor %}
 
-    {% do log(pr_cleanup_query, info=TRUE) %}
-
-    {% set drop_commands = run_query(pr_cleanup_query).columns[0].values() %}
-
-    {% if drop_commands %}
-      {% for drop_command in drop_commands %}
-        {% do log(drop_command, True) %}
-          {% do run_query(drop_command) %}
-      {% endfor %}
-    {% else %}
-      {% do log('No schemas to drop.', True) %}
-    {% endif %}
-
+{% if schemas_to_drop %}
+{% for schema_name in schemas_to_drop %}
+{% do log('Dropping schema ' ~ target.database ~ '.' ~ schema_name, info=True) %}
+{% set relation = api.Relation.create(database=target.database, schema=schema_name) %}
+{% do adapter.drop_schema(relation) %}
+{% endfor %}
+{% else %}
+{% do log('No schemas to drop for prefix ' ~ prefix, info=True) %}
+{% endif %}
 {%- endmacro -%}
