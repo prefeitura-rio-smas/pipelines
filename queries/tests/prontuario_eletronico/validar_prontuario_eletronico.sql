@@ -717,6 +717,22 @@ inconsistencias_creas as (
     full outer join prontuario_creas_chaves as p
         on d.id_usuario_unidade = p.id_usuario_unidade
     where d.id_usuario_unidade is null or p.id_usuario_unidade is null
+),
+
+-- 10. Garantia de data_particao preenchida nos atendimentos do histórico mensal Centro POP
+inconsistencias_data_particao_centro_pop as (
+    select
+        'centro_pop_atendimento_sem_data_particao' as tipo_validacao,
+        'data_particao ausente em centro_pop.historico_mensal.atendimentos' as motivo,
+        concat(
+            p.id_usuario_unidade, ':',
+            coalesce(cast(hm.mes_referencia as string), ''), ':',
+            coalesce(a.id_atendimento_modulo, '')
+        ) as identificador
+    from {{ ref('prontuario_eletronico') }} as p
+    cross join unnest(p.centro_pop.historico_mensal) as hm
+    cross join unnest(hm.atendimentos) as a
+    where a.data_particao is null
 )
 
 select
@@ -772,3 +788,9 @@ select
     identificador,
     motivo
 from inconsistencias_creas
+union all
+select
+    tipo_validacao,
+    identificador,
+    motivo
+from inconsistencias_data_particao_centro_pop

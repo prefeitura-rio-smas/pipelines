@@ -136,6 +136,7 @@ array(
         ) as profissionais,
         item2.cadastrante,
         item2.data_cadastro_atendimento,
+        item2.data_particao,
         item2.email_unidade,
         item2.email_cas
     from unnest({{ origem }}.atendimentos) as item2 with offset as posicao

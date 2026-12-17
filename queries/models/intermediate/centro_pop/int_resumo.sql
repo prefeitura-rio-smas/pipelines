@@ -30,11 +30,17 @@ atendimentos as (
         p.id_usuario,
         a.id_unidade,
         a.data_atendimento as data_evento,
-        (select as struct a.* except (email, flag_cancelado, projetos_sociais_familia, atendimento_compartilhado)) as atendimento
+        (
+            select as struct
+                a.* except (email, flag_cancelado, projetos_sociais_familia, atendimento_compartilhado),
+                pc.data_particao
+        ) as atendimento
     from (
         {{ agrupar_atendimentos() }}
     ) as p
     cross join unnest(p.atendimentos) as a
+    left join {{ ref('int_centro_pop_atendimentos_particao') }} as pc
+        on a.id_atendimento_modulo = pc.id_atendimento_modulo
 ),
 
 formularios as (

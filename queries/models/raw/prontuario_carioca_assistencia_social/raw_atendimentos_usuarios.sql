@@ -18,6 +18,7 @@ with source as (
         horaent as hora_atendimento,
         dtsaida as data_saida,
         horasai as hora_saida,
+        _airbyte_extracted_at as data_extracao_origem
     from {{ source('brutos_acolherio_staging', 'gh_atendimentos') }}
 )
 select 
