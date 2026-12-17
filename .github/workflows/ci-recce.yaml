@@ -93,6 +93,7 @@ jobs:
       # ======================================================================
       - name: Drop datasets de CI do PR anteriores (teardown por commit)
         if: steps.changed-models.outputs.has_changes == 'true' && steps.check-creds.outputs.has_creds == 'true'
+        continue-on-error: true
         env:
           PR_NUM: ${{ github.event.pull_request.number }}
         run: |
