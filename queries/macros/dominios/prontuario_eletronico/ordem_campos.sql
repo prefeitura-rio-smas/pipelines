@@ -136,6 +136,7 @@ array(
         ) as profissionais,
         item2.cadastrante,
         item2.data_cadastro_atendimento,
+        item2.data_particao,
         item2.email_unidade,
         item2.email_cas
     from unnest({{ origem }}.atendimentos) as item2 with offset as posicao
@@ -238,4 +239,27 @@ array(
 ) as ocorrencias,
 {{ origem }}.procedimentos_mes,
 {{ origem }}.encaminhamentos_mes
+{% endmacro %}
+
+{% macro tabela_possui_campo(relacao, caminho_campo) %}
+    {% if not execute %}
+        {{ return(false) }}
+    {% endif %}
+    {% set existente = adapter.get_relation(
+        database=relacao.database,
+        schema=relacao.schema,
+        identifier=relacao.identifier
+    ) %}
+    {% if existente is none %}
+        {{ return(false) }}
+    {% endif %}
+    {% set estado = namespace(encontrado=false) %}
+    {% for col in adapter.get_columns_in_relation(existente) %}
+        {% for campo in col.flatten() %}
+            {% if campo.name == caminho_campo %}
+                {% set estado.encontrado = true %}
+            {% endif %}
+        {% endfor %}
+    {% endfor %}
+    {{ return(estado.encontrado) }}
 {% endmacro %}

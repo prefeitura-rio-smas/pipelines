@@ -13,3 +13,6 @@ models:
           e presenças. Permite identificar defasagem das fontes no momento da captura.
       - name: data_atualizacao
         description: Instante da reconstrução mensal.
+      - name: atendimentos.data_particao
+        data_type: DATE
+        description: Data imutável (DATE, America/Sao_Paulo) em que o atendimento chegou pela primeira vez no BigQuery, preservada entre execuções em int_resumo (backfill por data_cadastro_atendimento na primeira carga; data real da extração Airbyte para atendimentos novos).
