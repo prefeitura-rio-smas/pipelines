@@ -786,31 +786,31 @@ select
         coalesce(cr_reg.registros, []) as registros
     ) as creas,
     struct(
-        perfil_alta.ultimo_ciclo.id_ciclo,
-        perfil_alta.ultimo_ciclo.id_unidade,
-        perfil_alta.ultimo_ciclo.nome_unidade,
-        perfil_alta.ultimo_ciclo.data_entrada,
-        perfil_alta.ultimo_ciclo.data_saida,
-        perfil_alta.ultimo_ciclo.status_acolhimento,
-        perfil_alta.ultimo_ciclo.motivo_saida,
-        perfil_alta.ultimo_ciclo.tempo_permanencia_dias,
-        perfil_alta.id_familia,
+        coalesce(cast(perfil_alta.ultimo_ciclo.id_ciclo as string), '') as id_ciclo,
+        coalesce(cast(perfil_alta.ultimo_ciclo.id_unidade as string), '') as id_unidade,
+        coalesce(cast(perfil_alta.ultimo_ciclo.nome_unidade as string), '') as nome_unidade,
+        coalesce(cast(perfil_alta.ultimo_ciclo.data_entrada as string), '') as data_entrada,
+        coalesce(cast(perfil_alta.ultimo_ciclo.data_saida as string), '') as data_saida,
+        coalesce(cast(perfil_alta.ultimo_ciclo.status_acolhimento as string), '') as status_acolhimento,
+        coalesce(cast(perfil_alta.ultimo_ciclo.motivo_saida as string), '') as motivo_saida,
+        coalesce(cast(perfil_alta.ultimo_ciclo.tempo_permanencia_dias as string), '') as tempo_permanencia_dias,
+        coalesce(cast(perfil_alta.id_familia as string), '') as id_familia,
         if(
             perfil_alta.id_usuario is not null,
             coalesce(perfil_alta.flag_uso_substancias_psicoativas, 'Não informado'),
-            cast(null as string)
+            ''
         ) as flag_droga,
-        (
+        coalesce((
             select string_agg(distinct d.descricao, ', ' order by d.descricao)
             from unnest(perfil_alta.drogas) as d
             where nullif(trim(d.descricao), '') is not null
-        ) as drogas_descricao,
-        (
+        ), '') as drogas_descricao,
+        coalesce((
             select string_agg(distinct d.categoria, ', ' order by d.categoria)
             from unnest(perfil_alta.drogas) as d
             where nullif(trim(d.categoria), '') is not null
-        ) as drogas_categoria,
-        perfil_alta.ultimo_ciclo.mes_referencia,
+        ), '') as drogas_categoria,
+        coalesce(cast(perfil_alta.ultimo_ciclo.mes_referencia as string), '') as mes_referencia,
         coalesce(perfil_alta.historico_mensal, []) as historico_mensal
     ) as alta_complexidade
 from {{ ref('dim_usuarios') }} as p

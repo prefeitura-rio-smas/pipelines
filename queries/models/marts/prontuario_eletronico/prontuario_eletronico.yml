@@ -13,8 +13,8 @@ models:
       do visualizador com essa lista e negar acesso para identidade vazia. O acesso direto à tabela segue o IAM do BigQuery.
       Dados pessoais e perfil ficam em usuario; eventos têm quantidade, quantidade por serviço em campos diretos e registros.
       Evoluções não canceladas incluem registros sem formulário, com descrição legível.
-      No cadastro, campos escalares são STRING com ausência como ''. No CREAS e na alta complexidade, ausência é NULL,
-      com Não informado em alta_complexidade.flag_droga apenas quando há ciclo de acolhimento na unidade. Bairro e raça/cor nulos recebem NÃO INFORMADO e
+      No cadastro, no Centro POP e na alta complexidade, campos escalares são STRING com ausência como '',
+      com Não informado em alta_complexidade.flag_droga apenas quando há ciclo de acolhimento na unidade. No CREAS, ausência é NULL. Bairro e raça/cor nulos recebem NÃO INFORMADO e
       idade_faixa sem nascimento válido recebe Não Informado.
       As exceções de tipo incluem datas do desligamento PAI, datas do PAEFI em creas (paefi_data_inclusao e
       paefi_data_desligamento como DATE), usuario.idade,
@@ -133,16 +133,16 @@ models:
         description: Condição de estrangeiro traduzida de gh_cidadao_pac.condestr (estrangeiro.ini); vazio quando ausente.
       - name: alta_complexidade.status_acolhimento
         data_type: STRING
-        description: Situação do ciclo selecionado conforme data_saida (Acolhido quando em aberto, Desligado quando encerrado); NULL sem ciclo na unidade.
+        description: Situação do ciclo selecionado conforme data_saida (Acolhido quando em aberto, Desligado quando encerrado); vazio sem ciclo na unidade.
       - name: alta_complexidade.motivo_saida
         data_type: STRING
-        description: Descrição traduzida do motivo de desligamento (gh_pac_ciclos.indmotivsaida) via map_coluna_motivo_desligamento; Não informado para ciclos desligados sem motivo preenchido e NULL para ciclos em aberto ou sem ciclo na unidade.
+        description: Descrição traduzida do motivo de desligamento (gh_pac_ciclos.indmotivsaida) via map_coluna_motivo_desligamento; Não informado para ciclos desligados sem motivo preenchido e vazio para ciclos em aberto ou sem ciclo na unidade.
       - name: alta_complexidade.tempo_permanencia_dias
-        data_type: INT64
-        description: Total inclusivo de dias distintos de acolhimento do ciclo selecionado no motor diário (fct_acolhimento_diaria, limitado a current_date). NULL sem ciclo na unidade.
+        data_type: STRING
+        description: Total inclusivo de dias distintos de acolhimento do ciclo selecionado no motor diário (fct_acolhimento_diaria, limitado a current_date), formatado como STRING; vazio sem ciclo na unidade.
       - name: alta_complexidade.mes_referencia
-        data_type: DATE
-        description: Primeiro dia do mês mais recente com diárias observadas para o ciclo selecionado. NULL sem ciclo na unidade.
+        data_type: STRING
+        description: Primeiro dia do mês mais recente com diárias observadas para o ciclo selecionado (AAAA-MM-DD); vazio sem ciclo na unidade.
       - name: alta_complexidade.historico_mensal
         description: |
           ARRAY<STRUCT<mes_referencia DATE, tempo_permanencia_dias INT64>> consolidado no grão único (usuário, unidade, mês),
@@ -150,19 +150,19 @@ models:
           Um acolhimento que atravessa dois ou mais meses gera uma entrada por competência com os dias distintos acolhidos naquele mês,
           sem repetir o mesmo mês quando há múltiplos ciclos na unidade. Ordenado por mes_referencia decrescente; [] sem diárias na unidade.
       - name: alta_complexidade.id_familia
-        data_type: INT64
-        description: Código da família cadastral ativa atual do usuário acolhido (dim_usuarios.id_familia); NULL sem vínculo familiar ativo. Não altera o contrato do array familias (restrito às famílias referenciadas nos atendimentos da unidade).
+        data_type: STRING
+        description: Código da família cadastral ativa atual do usuário acolhido (dim_usuarios.id_familia), como STRING; vazio sem vínculo familiar ativo ou sem ciclo na unidade. Não altera o contrato do array familias (restrito às famílias referenciadas nos atendimentos da unidade).
       - name: alta_complexidade.flag_droga
         data_type: STRING
         description: >-
           Indicador cadastral de uso prejudicial de álcool ou drogas (gh_pac_info_med.inddrogas, com fallback para Sim quando há substâncias declaradas em gh_drogaspacientes).
-          Retorna Sim, Não ou Não informado quando há ciclo de acolhimento na unidade; NULL sem ciclo na unidade.
+          Retorna Sim, Não ou Não informado quando há ciclo de acolhimento na unidade; vazio sem ciclo na unidade.
       - name: alta_complexidade.drogas_descricao
         data_type: STRING
-        description: Lista deduplicada e ordenada (separada por vírgula) das substâncias declaradas em dim_usuarios.drogas; NULL sem substâncias declaradas ou sem ciclo na unidade.
+        description: Lista deduplicada e ordenada (separada por vírgula) das substâncias declaradas em dim_usuarios.drogas; vazio sem substâncias declaradas ou sem ciclo na unidade.
       - name: alta_complexidade.drogas_categoria
         data_type: STRING
-        description: Lista deduplicada e ordenada (separada por vírgula) das categorias das substâncias declaradas em dim_usuarios.drogas; NULL sem substâncias declaradas ou sem ciclo na unidade.
+        description: Lista deduplicada e ordenada (separada por vírgula) das categorias das substâncias declaradas em dim_usuarios.drogas; vazio sem substâncias declaradas ou sem ciclo na unidade.
       - name: familias
         description: |
           ARRAY<STRUCT> das famílias referenciadas nos atendimentos da pessoa na
