@@ -168,23 +168,11 @@ jobs:
           # (unrendered_schema / unrendered_database), evitando falso-positivo do
           # state:modified com configs env-aware
           # (ex: "{{ 'marts' if target.name == 'prod' else 'relatorio' }}").
-          # Incluir views upstream e ancestrais core (intermediate + dimensions) dos
-          # descendentes modificados: quando um PR abre logo após merge na main (antes
-          # do build diário de prod), o baseline do Recce já conhece views raw e dims
-          # ainda ausentes/desatualizadas em rj-smas. Views custam 0 bytes e preservam
-          # o defer dos demais inputs pesados (ex.: raw/cadunico e facts/marts).
-          # A paridade de Alta Complexidade compara o prontuário com a mart de diárias.
-          # No grafo afetado, atualize as duas saídas com a mesma fato diária no CI.
-          # O teste também valida o contrato/prontuário e a struct creas contra as
-          # relações de prod (deferidas): incluir os modelos do prontuário e creas
-          # garante que o CI use o schema da branch, não um baseline de prod stale.
+          # Slim CI puro: constrói apenas state:modified+ e resolve todo o upstream
+          # inalterado diretamente para as relações de prod (--defer --favor-state).
           # --state resolve relativo ao --project-dir (queries/target-base).
-          # --defer resolve upstream NÃO selecionado para as relações de prod (sem rebuild).
-          # --favor-state: upstream não selecionado resolve SEMPRE para prod (dataset dedicado do PR ainda não existe).
           uv run dbt build \
-            --select "state:modified+" "@state:modified,config.materialized:view" "@state:modified,path:models/intermediate/core" "@state:modified,path:models/marts/core/dimensions" \
-            "@state:modified,fct_acolhimento_diaria" "@state:modified,alta_complexidade" "@state:modified,mart_acolhimento_diaria" \
-            "@state:modified,path:models/marts/prontuario_eletronico" "@state:modified,path:models/intermediate/creas" \
+            --select "state:modified+" \
             --exclude "encaminhamentos_unidade" \
             --defer \
             --favor-state \
@@ -198,9 +186,7 @@ jobs:
         if: steps.changed-models.outputs.has_changes == 'true' && steps.check-creds.outputs.has_creds == 'true'
         run: |
           uv run dbt docs generate \
-            --select "state:modified+" "@state:modified,config.materialized:view" "@state:modified,path:models/intermediate/core" "@state:modified,path:models/marts/core/dimensions" \
-            "@state:modified,fct_acolhimento_diaria" "@state:modified,alta_complexidade" "@state:modified,mart_acolhimento_diaria" \
-            "@state:modified,path:models/marts/prontuario_eletronico" "@state:modified,path:models/intermediate/creas" \
+            --select "state:modified+" \
             --exclude "encaminhamentos_unidade" \
             --defer \
             --favor-state \
