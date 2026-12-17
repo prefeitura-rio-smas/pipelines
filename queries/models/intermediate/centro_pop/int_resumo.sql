@@ -1,11 +1,40 @@
 {{ config(alias='centro_pop_mensal', schema='marts' if target.name == 'prod' else 'relatorio', materialized='table', tags=['centro_pop_mensal', 'planilha_unificada']) }}
 {% set mes = var('centro_pop_mes', none) %}
+{% set preservar_data_particao = tabela_possui_campo(this, 'atendimentos.data_particao') %}
+
 with cargas as (
     {% for tabela in ['gh_atendimentos', 'gh_atend_familia', 'gh_evolupac', 'gh_evolufamil', 'gh_ativ_paciente'] %}
-        select max(_airbyte_extracted_at) as data_carga from {{ source('brutos_acolherio_staging', tabela) }}
+        select
+            '{{ tabela }}' as tabela,
+            max(_airbyte_extracted_at) as data_carga
+        from {{ source('brutos_acolherio_staging', tabela) }}
         {% if not loop.last %}union all{% endif %}
     {% endfor %}
 ),
+
+data_particao_carga as (
+    select
+        coalesce(
+            date(
+                max(if(tabela in ('gh_atendimentos', 'gh_atend_familia'), data_carga, null)),
+                'America/Sao_Paulo'
+            ),
+            current_date('America/Sao_Paulo')
+        ) as data_particao
+    from cargas
+),
+
+{% if preservar_data_particao %}
+particoes_anteriores as (
+    select
+        a.id_atendimento_modulo,
+        min(a.data_particao) as data_particao
+    from {{ this }} as anterior
+    cross join unnest(anterior.atendimentos) as a
+    where a.data_particao is not null
+    group by a.id_atendimento_modulo
+),
+{% endif %}
 
 unidades as (
     select
@@ -33,14 +62,25 @@ atendimentos as (
         (
             select as struct
                 a.* except (email, flag_cancelado, projetos_sociais_familia, atendimento_compartilhado),
-                pc.data_particao
+                {% if preservar_data_particao %}
+                    coalesce(pa.data_particao, dc.data_particao)
+                {% else %}
+                    coalesce(
+                        safe_cast(a.data_cadastro_atendimento as date),
+                        safe_cast(a.data_atendimento as date),
+                        dc.data_particao
+                    )
+                {% endif %} as data_particao
         ) as atendimento
     from (
         {{ agrupar_atendimentos() }}
     ) as p
     cross join unnest(p.atendimentos) as a
-    left join {{ ref('int_centro_pop_atendimentos_particao') }} as pc
-        on a.id_atendimento_modulo = pc.id_atendimento_modulo
+    cross join data_particao_carga as dc
+    {% if preservar_data_particao %}
+        left join particoes_anteriores as pa
+            on a.id_atendimento_modulo = pa.id_atendimento_modulo
+    {% endif %}
 ),
 
 formularios as (

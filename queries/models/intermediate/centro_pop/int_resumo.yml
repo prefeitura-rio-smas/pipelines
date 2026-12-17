@@ -15,4 +15,4 @@ models:
         description: Instante da reconstrução mensal.
       - name: atendimentos.data_particao
         data_type: DATE
-        description: Data imutável (DATE, America/Sao_Paulo) em que o atendimento chegou pela primeira vez no BigQuery, originada do ledger incremental int_centro_pop_atendimentos_particao (backfill por data_cadastro_atendimento para o histórico anterior ao deploy; data real de extração Airbyte para atendimentos novos).
+        description: Data imutável (DATE, America/Sao_Paulo) em que o atendimento chegou pela primeira vez no BigQuery, preservada entre execuções em int_resumo (backfill por data_cadastro_atendimento na primeira carga; data real da extração Airbyte para atendimentos novos).
