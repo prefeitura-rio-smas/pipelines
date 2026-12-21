@@ -1,0 +1,74 @@
+version: 2
+
+unit_tests:
+  - name: creas_status_da_medida_atual_e_prioridade_da_unidade_paefi
+    model: int_indicadores_creas
+    overrides:
+      vars:
+        creas_data_corte: '2026-11-30'
+        creas_ids_atividades_vivencias: []
+    given:
+      - input: ref('dim_unidades')
+        format: sql
+        rows: |
+          select id_unidade, 'CREAS' as tipo_unidade from unnest([10, 20]) as id_unidade
+      - input: ref('dim_usuarios')
+        format: sql
+        rows: |
+          select 1 as id_usuario, cast(null as date) as data_nascimento limit 0
+      - input: ref('int_formularios')
+        format: sql
+        rows: |
+          select
+              id_usuario, 10 as id_unidade, dia as id_evolucao_modulo,
+              date(2026, 11, dia) as data_evolucao,
+              if(inclusao, 'CREAS - MSE - Medidas Socioeducativas', 'CREAS - MSE - RETORNO') as titulo_formulario,
+              [
+                  struct('Data de inclusão no MSE' as label, if(inclusao, cast(date(2026, 11, dia) as string), null) as valor),
+                  struct('Medida aplicada', if(inclusao, 'LA', null)),
+                  struct('Data do desligamento', saida),
+                  struct('Em caso de cumprimento de MSE, qual o status?', status)
+              ] as campos
+          from (
+              select 1 as id_usuario, 1 as dia, true as inclusao, 'Cumprindo LA' as status, cast(null as string) as saida
+              union all select 1, 2, false, 'Extinta (somente no mês)', '02/11/2026'
+              union all select 1, 3, true, null, null
+              union all select 2, 1, true, 'Outra comarca', null
+              union all select 2, 2, false, 'Cumprindo LA', null
+              union all select 2, 3, false, '', null
+          )
+      - input: ref('dim_operadores')
+        format: sql
+        rows: |
+          select 5 as id_login, 10 as id_unidade, 'CREAS' as tipo_unidade, '1' as status_conta_codigo, date '2026-10-01' as data_ultimo_acesso
+          union all select 5, 20, 'CREAS', '0', date '2026-11-01'
+      - input: ref('raw_familias_servicos_assistenciais')
+        format: sql
+        rows: |
+          select 3 as id_familia, cast(null as int64) as id_unidade, 5 as id_login_cadastro, 6 as id_servico_assistencial,
+                 date '2026-11-01' as data_cadastro, cast(null as date) as data_cancelamento
+          union all select 4, 20, 5, 6, date '2026-11-01', null
+      - input: ref('raw_membros_familia')
+        format: sql
+        rows: |
+          select id as id_familia, id as id_paciente, date '2026-01-01' as data_entrada, cast(null as date) as data_saida
+          from unnest([3, 4]) as id
+      - input: ref('int_atendimentos')
+        format: sql
+        rows: |
+          select id as id_usuario, id as id_familia, id as id_atendimento_modulo, id_unidade,
+                 51 as id_tipo_atendimento, 'N' as flag_cancelado, date '2026-11-02' as data_atendimento,
+                 date '2026-11-02' as data_cadastro_atendimento
+          from unnest([3, 4]) as id cross join unnest([10, 20]) as id_unidade
+      - input: ref('int_evolucoes')
+        format: sql
+        rows: |
+          select 1 as id_familia, 10 as id_unidade, current_date() as data_evolucao, cast(null as date) as data_cancelamento limit 0
+    expect:
+      rows:
+        - {id_usuario: 1, id_unidade: 10, flag_mse_acompanhamento: null, flag_mse_cumprimento_la: null, flag_paefi_atendido: 'Não'}
+        - {id_usuario: 2, id_unidade: 10, flag_mse_acompanhamento: 'Sim', flag_mse_cumprimento_la: 'Sim', flag_paefi_atendido: 'Não'}
+        - {id_usuario: 3, id_unidade: 10, flag_mse_acompanhamento: 'Não', flag_mse_cumprimento_la: 'Não', flag_paefi_atendido: 'Sim'}
+        - {id_usuario: 3, id_unidade: 20, flag_mse_acompanhamento: 'Não', flag_mse_cumprimento_la: 'Não', flag_paefi_atendido: 'Não'}
+        - {id_usuario: 4, id_unidade: 10, flag_mse_acompanhamento: 'Não', flag_mse_cumprimento_la: 'Não', flag_paefi_atendido: 'Não'}
+        - {id_usuario: 4, id_unidade: 20, flag_mse_acompanhamento: 'Não', flag_mse_cumprimento_la: 'Não', flag_paefi_atendido: 'Sim'}

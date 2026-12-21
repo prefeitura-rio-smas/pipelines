@@ -89,12 +89,13 @@ formularios_usuario as (
         f.id_usuario,
         f.id_unidade,
         min(if(f.tipo = 'peti' and f.respostas.data_entrada <= r.data_corte, f.respostas.data_entrada, null)) as peti_data_primeira_inclusao,
+        -- A inclusão inicia outra medida mesmo sem status. Só retornos com status o atualizam.
         array_agg(
-            if(f.tipo in ('mse', 'mse_saida') and f.respostas.status is not null, f.respostas.status, null)
+            if(f.tipo = 'mse' or (f.tipo = 'mse_saida' and f.respostas.status is not null), struct(f.respostas.status), null)
             ignore nulls
             order by f.data_evolucao desc, f.id_evolucao_modulo desc, to_json_string(f.respostas) desc
             limit 1
-        )[safe_offset(0)] as status_mse,
+        )[safe_offset(0)].status as status_mse,
         {% for _, tipo in tipos_formularios %}
             array_agg(
                 if(
@@ -185,7 +186,7 @@ operadores_creas as (
         id_unidade
     from {{ ref('dim_operadores') }}
     where tipo_unidade = 'CREAS' and id_unidade is not null
-    qualify row_number() over (partition by id_login order by (status_conta_codigo = 'A') desc, data_ultimo_acesso desc nulls last, id_unidade asc) = 1
+    qualify row_number() over (partition by id_login order by (status_conta_codigo = '1') desc, data_ultimo_acesso desc nulls last, id_unidade asc) = 1
 ),
 
 paefi_servicos as (
