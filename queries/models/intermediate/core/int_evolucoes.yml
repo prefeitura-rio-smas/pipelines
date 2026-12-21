@@ -9,6 +9,8 @@ models:
       formulários HTML). Evoluções canceladas do módulo grupo são excluídas.
       Evoluções administrativas são deduplicadas por id_evolucao antes da união;
       a raw preserva todas as linhas da fonte.
+      Evoluções de família são deduplicadas pela linha inteira da raw antes da
+      união, preservando registros com o mesmo ID que diferem em algum campo.
     columns:
       - name: id_usuario
         description: "ID do usuário (seqpac). NULL para evoluções de família sem paciente vinculado."
