@@ -252,7 +252,7 @@ models:
         description: Participações registradas como atendimento dos tipos 54 e 55 do catálogo.
       - name: creas.quantidade_participacoes_vivencias
         data_type: INT64
-        description: Presenças distintas no mês nos IDs homologados em creas_ids_atividades_vivencias. NULL sem o de-para de atividades.
+        description: PPA B17. Por padrão conta todas as participações em grupo (54 e 55), sem distinguir atividades culturais. Com creas_ids_atividades_vivencias, conta apenas presenças distintas nos IDs indicados.
       - name: creas.peti_data_primeira_inclusao
         data_type: DATE
         description: Primeira inclusão válida no histórico PETI do cidadão na unidade.
@@ -270,19 +270,19 @@ models:
         description: PPA B22. Aguarda correspondência com as duas categorias de violação da planilha.
       - name: creas.flag_violacao_abuso_exploracao_sexual
         data_type: STRING
-        description: PPA B23. Aguarda homologação das categorias e do recorte etário.
+        description: PPA B23. Códigos 01 ou 18 e idade inferior a 18 anos no corte. Exige evento elegível no CREAS no mês. A marcação da pessoa não tem data de vigência.
       - name: creas.flag_violacao_domestica_familiar
         data_type: STRING
-        description: PPA B25. Aguarda homologação das categorias e do vínculo temporal.
+        description: PPA B25. Violência doméstica ou intrafamiliar (06 ou 28). Exige evento elegível no CREAS no mês. A marcação da pessoa não tem data de vigência.
       - name: creas.flag_violacao_violencia_pessoa_idosa
         data_type: STRING
         description: PPA B26. Aguarda homologação das categorias e do recorte etário.
       - name: creas.flag_violacao_negligencia_abandono_idoso
         data_type: STRING
-        description: PPA B27. Aguarda homologação das categorias e do recorte etário.
+        description: PPA B27. Código 04 e idade de 60 anos ou mais no corte. Exige evento elegível no CREAS no mês. A marcação da pessoa não tem data de vigência.
       - name: creas.flag_violacao_outros_direitos
         data_type: STRING
-        description: PPA B28. Aguarda homologação da categoria explícita ou do conjunto residual.
+        description: PPA B28. Categoria explícita de outras violações (26). Exige evento elegível no CREAS no mês. A marcação da pessoa não tem data de vigência.
       - name: centro_pop.historico_mensal
         description: Histórico recalculado por competência e unidade desde o primeiro mês com movimento nas fontes. Cada entrada tem perfil até o fim do mês, eventos e contadores mensais. Consumir no Looker pela consulta autorizada por unidade.
       - name: centro_pop.historico_mensal.atendimentos.classificacao_atendimento

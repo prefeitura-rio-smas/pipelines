@@ -701,6 +701,14 @@ creas_checagens as (
                     where quantidade is not null and (quantidade < 0 or p.creas.mes_referencia is null)
                 )
                 then 'creas_quantidade_indicador_invalida'
+            {% if not var('creas_ids_atividades_vivencias', []) %}
+                when p.creas.quantidade_participacoes_vivencias is distinct from p.creas.quantidade_participacoes_grupo
+                    then 'creas_vivencias_divergente'
+            {% endif %}
+            when
+                p.creas.mes_referencia is not null
+                and (p.creas.flag_violacao_domestica_familiar is null or p.creas.flag_violacao_outros_direitos is null)
+                then 'creas_violacao_sem_classificacao'
             when
                 p.creas.quantidade_atendimentos_tecnicos is distinct from (
                     p.creas.quantidade_atendimentos_individualizados

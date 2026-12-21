@@ -174,6 +174,7 @@ atendimentos as (
         countif(e.data_evento >= r.mes_referencia and e.id_tipo_atendimento in (54, 55)) as participacoes_grupo,
         max(if(e.id_tipo_atendimento in (51, 53, 56, 57), e.data_evento, null)) as ultimo_individualizado_visita,
         max(if(e.id_tipo_atendimento in (52, 54, 55, 73, 95), e.data_evento, null)) as ultimo_procedimento_grupo,
+        countif(e.data_evento >= r.mes_referencia) > 0 as evento_mes,
         countif(e.data_evento >= r.mes_referencia and e.id_tipo_atendimento not in (55, 56, 73)) > 0 as evento_paefi_mes
     from eventos as e
     cross join referencia as r
@@ -303,7 +304,8 @@ select
         coalesce(v.quantidade, 0) as quantidade_participacoes_vivencias,
         coalesce(greatest(a.ultimo_procedimento_grupo, v.ultima_participacao), a.ultimo_procedimento_grupo, v.ultima_participacao) as data_ultimo_procedimento_participacao,
     {% else %}
-        cast(null as int64) as quantidade_participacoes_vivencias,
+        -- Sem catálogo específico, B17 segue a contagem de coletivas do PPA.
+        coalesce(a.participacoes_grupo, 0) as quantidade_participacoes_vivencias,
         a.ultimo_procedimento_grupo as data_ultimo_procedimento_participacao,
     {% endif %}
     a.ultimo_individualizado_visita as data_ultimo_atendimento_individualizado_visita,
@@ -317,7 +319,32 @@ select
     end as flag_peti_acompanhamento,
     if(p.id_usuario is not null and (a.id_usuario is not null {% if ids_vivencias %} or v.id_usuario is not null {% endif %}), 'Sim', 'Não') as flag_paefi_acompanhamento,
     if(p.id_usuario is not null and coalesce(a.evento_paefi_mes, false), 'Sim', 'Não') as flag_paefi_atendido,
-    case if(f.id_usuario is null, false, f.penas_no_periodo) when true then 'Sim' when false then 'Não' end as flag_penas_alternativas_cumprimento
+    case if(f.id_usuario is null, false, f.penas_no_periodo) when true then 'Sim' when false then 'Não' end as flag_penas_alternativas_cumprimento,
+    -- A marcação é da pessoa. O evento delimita a unidade e a competência.
+    {% for nome, codigos, faixa in [
+        ('abuso_exploracao_sexual', "'01', '18'", 'menor'),
+        ('domestica_familiar', "'06', '28'", none),
+        ('negligencia_abandono_idoso', "'04'", 'idoso'),
+        ('outros_direitos', "'26'", none),
+    ] %}
+        case
+            when not coalesce(a.evento_mes, false) then 'Não'
+            when not exists (
+                select 1
+                from unnest(u.violacoes) as violacao
+                where violacao.codigo in ({{ codigos }})
+            ) then 'Não'
+            {% if faixa %}
+                when u.data_nascimento is null or cast(u.data_nascimento as date) > r.data_corte then null
+                {% if faixa == 'menor' %}
+                    when date_add(cast(u.data_nascimento as date), interval 18 year) <= r.data_corte then 'Não'
+                {% else %}
+                    when date_add(cast(u.data_nascimento as date), interval 60 year) > r.data_corte then 'Não'
+                {% endif %}
+            {% endif %}
+            else 'Sim'
+        end as flag_violacao_{{ nome }}{% if not loop.last %},{% endif %}
+    {% endfor %}
 from chaves as c
 cross join referencia as r
 left join filtros_formularios as f on c.id_usuario = f.id_usuario and c.id_unidade = f.id_unidade
