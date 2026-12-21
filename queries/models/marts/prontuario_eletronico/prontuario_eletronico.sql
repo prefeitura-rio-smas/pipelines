@@ -8,6 +8,11 @@
     'creas_por_unidade',
     'acolhimentos_por_unidade',
 ] %}
+{% set mes_referencia_creas = (
+    "date_trunc(current_date('America/Sao_Paulo'), month)"
+    if var('creas_data_corte', none) is none
+    else "date_trunc(date('" ~ var('creas_data_corte') ~ "'), month)"
+) %}
 {% set flags_indicadores_creas = [
     'flag_mse_cumprimento_la',
     'flag_mse_cumprimento_psc',
@@ -19,6 +24,12 @@
     'flag_paefi_acompanhamento',
     'flag_paefi_atendido',
     'flag_penas_alternativas_cumprimento',
+] %}
+{% set quantidades_indicadores_creas = [
+    'quantidade_atendimentos_tecnicos',
+    'quantidade_atendimentos_individualizados',
+    'quantidade_visitas_domiciliares',
+    'quantidade_participacoes_grupo',
 ] %}
 -- noqa: disable=ST06
 -- Contrato por assunto; identificadores públicos restritos aos campos autorizados.
@@ -803,27 +814,13 @@ select
     struct(
         {{ campos_perfil_creas('cr_reg.creas') | trim | indent(8) }},
         coalesce(cr_reg.registros, []) as registros,
-        if(unidade.tipo_unidade = 'CREAS', coalesce(
-            creas_ind.mes_referencia,
-            {% if var('creas_data_corte', none) is none %}
-                date_trunc(current_date('America/Sao_Paulo'), month)
-            {% else %}
-                date_trunc(date('{{ var('creas_data_corte') }}'), month)
-            {% endif %}
-        ), null) as mes_referencia,
+        if(unidade.tipo_unidade = 'CREAS', coalesce(creas_ind.mes_referencia, {{ mes_referencia_creas }}), null) as mes_referencia,
         {% for flag in flags_indicadores_creas %}
-            {{ pu_flag_sim_nao("if(unidade.tipo_unidade = 'CREAS', if(creas_ind.id_usuario is null, false, creas_ind." ~ flag ~ "), null)") }} as {{ flag }},
+            if(unidade.tipo_unidade = 'CREAS', if(creas_ind.id_usuario is null, 'Não', creas_ind.{{ flag }}), null) as {{ flag }},
         {% endfor %}
-        if(
-            unidade.tipo_unidade = 'CREAS',
-            coalesce(creas_ind.quantidade_atendimentos_individualizados, 0)
-            + coalesce(creas_ind.quantidade_visitas_domiciliares, 0)
-            + coalesce(creas_ind.quantidade_participacoes_grupo, 0),
-            null
-        ) as quantidade_atendimentos_tecnicos,
-        if(unidade.tipo_unidade = 'CREAS', coalesce(creas_ind.quantidade_atendimentos_individualizados, 0), null) as quantidade_atendimentos_individualizados,
-        if(unidade.tipo_unidade = 'CREAS', coalesce(creas_ind.quantidade_visitas_domiciliares, 0), null) as quantidade_visitas_domiciliares,
-        if(unidade.tipo_unidade = 'CREAS', coalesce(creas_ind.quantidade_participacoes_grupo, 0), null) as quantidade_participacoes_grupo,
+        {% for quantidade in quantidades_indicadores_creas %}
+            if(unidade.tipo_unidade = 'CREAS', coalesce(creas_ind.{{ quantidade }}, 0), null) as {{ quantidade }},
+        {% endfor %}
         {% if var('creas_ids_atividades_vivencias', []) %}
             if(unidade.tipo_unidade = 'CREAS', coalesce(creas_ind.quantidade_participacoes_vivencias, 0), null) as quantidade_participacoes_vivencias,
         {% else %}
