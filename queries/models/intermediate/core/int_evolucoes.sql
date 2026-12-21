@@ -8,7 +8,7 @@ with adm as (
 ),
 
 fam as (
-    select
+    select distinct
         *,
         'familia' as origem_modulo
     from {{ ref('raw_evolucoes_familias') }}
