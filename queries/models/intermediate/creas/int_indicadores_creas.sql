@@ -23,13 +23,13 @@
     'descumprindo la e cumprindo psc', 'extinta la e cumprindo psc',
     'extinta la e articulando psc', 'extinta la e psc prevista',
 ] %}
-{# O conjunto de B12 difere dos conjuntos de inclusão de B13-B15; descumprimento puro fica fora. #}
 {% set status_mse = {
     'acompanhamento': status_base + ['articulando com a rede para psc', 'cumprindo la', 'cumprindo psc', 'psc prevista'] + status_combinados,
     'la': status_base + ['articulando com a rede para psc', 'cumprindo la'],
     'psc': status_base + ['articulando com a rede para psc', 'cumprindo psc', 'psc prevista', 'finalizada psc', 'psc finalizada'],
     'la_psc': status_base + ['psc prevista'] + status_combinados + ['finalizada psc', 'psc finalizada'],
 } %}
+{% set status_acomp = "'" ~ status_mse.acompanhamento | join("', '") ~ "'" %}
 
 with referencia as (
     select
@@ -58,10 +58,10 @@ formularios as (
             select as struct
                 resp.entrada,
                 resp.saida,
-                resp.medida,
-                resp.status,
                 {{ data_ocorrencia_parse('resp.entrada') }} as data_entrada,
-                {{ data_ocorrencia_parse('resp.saida') }} as data_saida
+                {{ data_ocorrencia_parse('resp.saida') }} as data_saida,
+                replace(regexp_replace(regexp_replace(regexp_replace(normalize_and_casefold(resp.medida), r'\s+', ' '), r'^remissão acumulada (de medidas em|com) ', ''), r'\s+e\s+', '+'), ' ', '') as medida,
+                regexp_replace(normalize_and_casefold(resp.status), r'\s+', ' ') as status
             from (
                 select
                     max(if(campo.rotulo in ('data de inclusão no mse', 'data da inclusão no peti', 'data de início da prestação de serviços'), campo.valor, null)) as entrada,
@@ -81,11 +81,7 @@ formularios as (
     where
         f.id_unidade in (select u.id_unidade from unidades_creas as u)
         and cast(f.data_evolucao as date) <= r.data_corte
-        and f.titulo_formulario in (
-            {% for titulo, _ in tipos_formularios %}
-                '{{ titulo }}'{% if not loop.last %},{% endif %}
-            {% endfor %}
-        )
+        and f.titulo_formulario in ({% for titulo, _ in tipos_formularios %}'{{ titulo }}'{% if not loop.last %}, {% endif %}{% endfor %})
 ),
 
 formularios_usuario as (
@@ -93,21 +89,17 @@ formularios_usuario as (
         f.id_usuario,
         f.id_unidade,
         min(if(f.tipo = 'peti' and f.respostas.data_entrada <= r.data_corte, f.respostas.data_entrada, null)) as peti_data_primeira_inclusao,
-        -- O status mais recente pode vir tanto do formulário de inclusão quanto do retorno MSE.
         array_agg(
             if(f.tipo in ('mse', 'mse_saida') and f.respostas.status is not null, f.respostas.status, null)
             ignore nulls
             order by f.data_evolucao desc, f.id_evolucao_modulo desc, to_json_string(f.respostas) desc
             limit 1
-        )[safe_offset(0)] as mse_status_atual,
+        )[safe_offset(0)] as status_mse,
         {% for _, tipo in tipos_formularios %}
             array_agg(
                 if(
-                    f.tipo = '{{ tipo }}'
-                    {% if tipo in ['mse_saida', 'peti_saida'] %}
-                        and f.respostas.saida is not null
-                    {% endif %},
-                    struct(f.data_evolucao, f.respostas),
+                    f.tipo = '{{ tipo }}'{% if tipo in ['mse_saida', 'peti_saida'] %} and f.respostas.saida is not null{% endif %},
+                    struct(f.data_evolucao, f.respostas.entrada, f.respostas.saida, f.respostas.data_entrada, f.respostas.data_saida, f.respostas.medida),
                     null
                 )
                 ignore nulls
@@ -120,78 +112,41 @@ formularios_usuario as (
     group by f.id_usuario, f.id_unidade
 ),
 
-medidas as (
+filtros_formularios as (
     select
         f.id_usuario,
         f.id_unidade,
         f.peti_data_primeira_inclusao,
-        f.mse,
-        f.peti,
-        f.penas,
-        replace(
-            regexp_replace(
-                regexp_replace(
-                    regexp_replace(normalize_and_casefold(f.mse.respostas.medida), r'\s+', ' '),
-                    r'^remissão acumulada (de medidas em|com) ',
-                    ''
-                ),
-                r'\s+e\s+',
-                '+'
-            ),
-            ' ',
-            ''
-        ) as medida,
-        regexp_replace(normalize_and_casefold(f.mse_status_atual), r'\s+', ' ') as status_mse,
-        if(f.mse_saida.respostas.data_saida >= f.mse.respostas.data_entrada, f.mse_saida.respostas.data_saida, null) as mse_data_saida,
-        if(f.peti_saida.respostas.data_saida >= f.peti.respostas.data_entrada, f.peti_saida.respostas.data_saida, null) as peti_data_saida,
-        f.mse_saida.respostas.saida is not null
-        and f.mse_saida.respostas.data_saida is null
-        and f.mse_saida.data_evolucao >= f.mse.data_evolucao as mse_saida_invalida,
-        f.peti_saida.respostas.saida is not null
-        and f.peti_saida.respostas.data_saida is null
-        and f.peti_saida.data_evolucao >= f.peti.data_evolucao as peti_saida_invalida
-    from formularios_usuario as f
-),
-
-filtros_formularios as (
-    select
-        m.id_usuario,
-        m.id_unidade,
-        m.peti_data_primeira_inclusao,
-        m.mse.respostas.data_entrada as mse_data_entrada,
-        m.medida,
-        m.status_mse,
+        f.mse.data_entrada as mse_data_entrada,
+        f.mse.medida,
+        f.status_mse,
         case
-            when m.mse.respostas.entrada is null then false
-            when m.mse.respostas.data_entrada is null or m.mse_saida_invalida then null
-            when m.mse.respostas.data_entrada > r.data_corte or date_trunc(m.mse_data_saida, month) != r.mes_referencia then false
-            when m.medida is null or m.status_mse is null then null
-            else m.medida in ('la', 'psc', 'la+psc')
+            when f.mse.entrada is null then false
+            when f.mse.data_entrada is null or (f.mse_saida.saida is not null and f.mse_saida.data_saida is null and f.mse_saida.data_evolucao >= f.mse.data_evolucao) then null
+            when f.mse.data_entrada > r.data_corte or date_trunc(if(f.mse_saida.data_saida >= f.mse.data_entrada, f.mse_saida.data_saida, null), month) != r.mes_referencia then false
+            when f.mse.medida is null or f.status_mse is null then null
+            else f.mse.medida in ('la', 'psc', 'la+psc')
         end as mse_no_periodo,
         case
-            when m.peti.respostas.entrada is null then false
-            when m.peti.respostas.data_entrada is null or m.peti_saida_invalida then null
-            else m.peti.respostas.data_entrada <= r.data_corte and (
-                m.peti_data_saida is null or date_trunc(m.peti_data_saida, month) = r.mes_referencia
-            )
+            when f.peti.entrada is null then false
+            when f.peti.data_entrada is null or (f.peti_saida.saida is not null and f.peti_saida.data_saida is null and f.peti_saida.data_evolucao >= f.peti.data_evolucao) then null
+            else f.peti.data_entrada <= r.data_corte and coalesce(date_trunc(if(f.peti_saida.data_saida >= f.peti.data_entrada, f.peti_saida.data_saida, null), month) = r.mes_referencia, true)
         end as peti_no_periodo,
         case
-            when m.penas.respostas.entrada is null then false
-            when m.penas.respostas.data_entrada is null then null
-            when m.penas.respostas.saida is not null and m.penas.respostas.data_saida is null then null
-            else m.penas.respostas.data_entrada <= r.data_corte and m.penas.respostas.saida is null
+            when f.penas.entrada is null then false
+            when f.penas.data_entrada is null or (f.penas.saida is not null and f.penas.data_saida is null) then null
+            else f.penas.data_entrada <= r.data_corte and f.penas.saida is null
         end as penas_no_periodo
-    from medidas as m
+    from formularios_usuario as f
     cross join referencia as r
 ),
 
 eventos as (
-    -- IDs do catálogo AcolheRio correspondentes às seis modalidades do B16 e aos procedimentos CREAS.
     select
         a.id_usuario,
         a.id_unidade,
-        cast(a.data_atendimento as date) as data_evento,
-        a.id_tipo_atendimento
+        a.id_tipo_atendimento,
+        cast(a.data_atendimento as date) as data_evento
     from {{ ref('int_atendimentos') }} as a
     cross join referencia as r
     where
@@ -224,48 +179,48 @@ atendimentos as (
     group by e.id_usuario, e.id_unidade
 ),
 
--- Episódios PAEFI cadastrados antes de 2026-03-02 vieram sem id_unidade na origem;
--- infere a unidade CREAS pelo operador cadastrante e, em fallback, pelo evento CREAS mais próximo.
 operadores_creas as (
     select
         id_login,
         id_unidade
     from {{ ref('dim_operadores') }}
+    where tipo_unidade = 'CREAS' and id_unidade is not null
+    qualify row_number() over (partition by id_login order by (status_conta_codigo = 'A') desc, data_ultimo_acesso desc nulls last, id_unidade asc) = 1
+),
+
+paefi_servicos as (
+    select
+        s.id_familia,
+        cast(s.data_cadastro as date) as data_cadastro,
+        cast(s.data_cancelamento as date) as data_cancelamento,
+        coalesce(s.id_unidade, op.id_unidade) as id_unidade
+    from {{ ref('raw_familias_servicos_assistenciais') }} as s
+    left join operadores_creas as op on s.id_unidade is null and s.id_login_cadastro = op.id_login
+    cross join referencia as r
     where
-        tipo_unidade = 'CREAS'
-        and id_unidade is not null
-    qualify row_number() over (
-        partition by id_login
-        order by (status_conta_codigo = 'A') desc, data_ultimo_acesso desc nulls last, id_unidade asc
-    ) = 1
+        s.id_servico_assistencial = 6
+        and cast(s.data_cadastro as date) <= r.data_corte
+        and (s.data_cancelamento is null or date_trunc(cast(s.data_cancelamento as date), month) = r.mes_referencia)
 ),
 
 eventos_familia_creas as (
     select
         a.id_familia,
         a.id_unidade,
-        cast(a.data_atendimento as date) as data_evento,
-        1 as prioridade
+        1 as prioridade,
+        cast(a.data_atendimento as date) as data_evento
     from {{ ref('int_atendimentos') }} as a
     cross join referencia as r
-    where
-        a.id_familia is not null
-        and a.id_unidade in (select u.id_unidade from unidades_creas as u)
-        and a.flag_cancelado is distinct from 'S'
-        and cast(a.data_atendimento as date) <= r.data_corte
+    where a.id_familia is not null and a.id_unidade in (select u.id_unidade from unidades_creas as u) and a.flag_cancelado is distinct from 'S' and cast(a.data_atendimento as date) <= r.data_corte
     union all
     select
         e.id_familia,
         e.id_unidade,
-        cast(e.data_evolucao as date) as data_evento,
-        2 as prioridade
+        2 as prioridade,
+        cast(e.data_evolucao as date) as data_evento
     from {{ ref('int_evolucoes') }} as e
     cross join referencia as r
-    where
-        e.id_familia is not null
-        and e.id_unidade in (select u.id_unidade from unidades_creas as u)
-        and e.data_cancelamento is null
-        and cast(e.data_evolucao as date) <= r.data_corte
+    where e.id_familia is not null and e.id_unidade in (select u.id_unidade from unidades_creas as u) and e.data_cancelamento is null and cast(e.data_evolucao as date) <= r.data_corte
 ),
 
 paefi_unidade_evento as (
@@ -273,48 +228,28 @@ paefi_unidade_evento as (
         p.id_familia,
         p.data_cadastro,
         e.id_unidade
-    from (
-        select distinct
-            id_familia,
-            cast(data_cadastro as date) as data_cadastro
-        from {{ ref('raw_familias_servicos_assistenciais') }}
-        where
-            id_servico_assistencial = 6
-            and id_unidade is null
-    ) as p
+    from paefi_servicos as p
     inner join eventos_familia_creas as e on p.id_familia = e.id_familia
+    where p.id_unidade is null
     qualify row_number() over (
         partition by p.id_familia, p.data_cadastro
-        order by
-            abs(date_diff(e.data_evento, p.data_cadastro, day)) asc nulls last,
-            e.prioridade asc,
-            e.data_evento desc nulls last,
-            e.id_unidade asc
+        order by abs(date_diff(e.data_evento, p.data_cadastro, day)) asc nulls last, e.prioridade asc, e.data_evento desc nulls last, e.id_unidade asc
     ) = 1
 ),
 
 paefi as (
     select distinct
         m.id_paciente as id_usuario,
-        coalesce(s.id_unidade, op.id_unidade, ev.id_unidade) as id_unidade
-    from {{ ref('raw_familias_servicos_assistenciais') }} as s
+        coalesce(s.id_unidade, ev.id_unidade) as id_unidade
+    from paefi_servicos as s
     inner join {{ ref('raw_membros_familia') }} as m on s.id_familia = m.id_familia
-    left join operadores_creas as op on s.id_unidade is null and s.id_login_cadastro = op.id_login
-    left join paefi_unidade_evento as ev
-        on
-            s.id_unidade is null
-            and op.id_unidade is null
-            and s.id_familia = ev.id_familia
-            and cast(s.data_cadastro as date) is not distinct from ev.data_cadastro
+    left join paefi_unidade_evento as ev on s.id_unidade is null and s.id_familia = ev.id_familia and s.data_cadastro is not distinct from ev.data_cadastro
     cross join referencia as r
     where
         m.id_paciente is not null
-        and coalesce(s.id_unidade, op.id_unidade, ev.id_unidade) in (select u.id_unidade from unidades_creas as u)
-        and s.id_servico_assistencial = 6
-        and cast(s.data_cadastro as date) <= r.data_corte
-        and (s.data_cancelamento is null or date_trunc(cast(s.data_cancelamento as date), month) = r.mes_referencia)
-        and greatest(coalesce(cast(m.data_entrada as date), cast(s.data_cadastro as date)), cast(s.data_cadastro as date), r.mes_referencia)
-        <= least(coalesce(cast(m.data_saida as date), r.data_corte), coalesce(cast(s.data_cancelamento as date), r.data_corte), r.data_corte)
+        and coalesce(s.id_unidade, ev.id_unidade) in (select u.id_unidade from unidades_creas as u)
+        and greatest(coalesce(cast(m.data_entrada as date), s.data_cadastro), s.data_cadastro, r.mes_referencia)
+        <= least(coalesce(cast(m.data_saida as date), r.data_corte), coalesce(s.data_cancelamento, r.data_corte), r.data_corte)
 ),
 
 {% if ids_vivencias %}
@@ -336,62 +271,28 @@ paefi as (
 {% endif %}
 
 chaves as (
-    select
-        id_usuario,
-        id_unidade
-    from filtros_formularios
-    union distinct
-    select
-        id_usuario,
-        id_unidade
-    from atendimentos
-    union distinct
-    select
-        id_usuario,
-        id_unidade
-    from paefi
-    {% if ids_vivencias %}
-        union distinct
+    {% for origem in ['filtros_formularios', 'atendimentos', 'paefi'] + (['vivencias'] if ids_vivencias else []) %}
         select
             id_usuario,
             id_unidade
-        from vivencias
-    {% endif %}
+        from {{ origem }}
+        {% if not loop.last %}union distinct{% endif %}
+    {% endfor %}
 )
 
 select
     c.id_usuario,
     c.id_unidade,
     r.mes_referencia,
-    {% for medida, padrao in [
-        ('la', '(?:^| )(?:des)?cumprindo la(?: |$)'),
-        ('psc', '(?:^| )(?:des)?cumprindo psc(?: |$)|^cumprindo la e psc$'),
+    {% for nome, condicao in [
+        ('flag_mse_cumprimento_la', "f.mse_no_periodo and f.status_mse in (" ~ status_acomp ~ ") and f.medida in ('la', 'la+psc') and regexp_contains(f.status_mse, r'(?:^| )(?:des)?cumprindo la(?: |$)')"),
+        ('flag_mse_cumprimento_psc', "f.mse_no_periodo and f.status_mse in (" ~ status_acomp ~ ") and f.medida in ('psc', 'la+psc') and regexp_contains(f.status_mse, r'(?:^| )(?:des)?cumprindo psc(?: |$)|^cumprindo la e psc$')"),
+        ('flag_mse_acompanhamento', "f.mse_no_periodo and f.status_mse in (" ~ status_acomp ~ ")"),
+        ('flag_mse_inclusao_la', "f.mse_no_periodo and f.mse_data_entrada >= r.mes_referencia and f.medida = 'la' and f.status_mse in ('" ~ status_mse.la | join("', '") ~ "')"),
+        ('flag_mse_inclusao_psc', "f.mse_no_periodo and f.mse_data_entrada >= r.mes_referencia and f.medida = 'psc' and f.status_mse in ('" ~ status_mse.psc | join("', '") ~ "')"),
+        ('flag_mse_inclusao_la_psc', "f.mse_no_periodo and f.mse_data_entrada >= r.mes_referencia and f.medida = 'la+psc' and f.status_mse in ('" ~ status_mse.la_psc | join("', '") ~ "')"),
     ] %}
-        case if(
-            f.id_usuario is null,
-            false,
-            f.mse_no_periodo and f.status_mse in ({{ "'" ~ status_mse.acompanhamento | join("', '") ~ "'" }})
-            and f.medida in ('{{ medida }}', 'la+psc')
-            and regexp_contains(f.status_mse, r'{{ padrao }}')
-        )
-            when true then 'Sim'
-            when false then 'Não'
-        end as flag_mse_cumprimento_{{ medida }},
-    {% endfor %}
-    case if(f.id_usuario is null, false, f.mse_no_periodo and f.status_mse in ({{ "'" ~ status_mse.acompanhamento | join("', '") ~ "'" }}))
-        when true then 'Sim'
-        when false then 'Não'
-    end as flag_mse_acompanhamento,
-    {% for sufixo, medida in [('la', 'la'), ('psc', 'psc'), ('la_psc', 'la+psc')] %}
-        case if(
-            f.id_usuario is null,
-            false,
-            f.mse_no_periodo and f.mse_data_entrada >= r.mes_referencia
-            and f.medida = '{{ medida }}' and f.status_mse in ({{ "'" ~ status_mse[sufixo] | join("', '") ~ "'" }})
-        )
-            when true then 'Sim'
-            when false then 'Não'
-        end as flag_mse_inclusao_{{ sufixo }},
+        case if(f.id_usuario is null, false, {{ condicao }}) when true then 'Sim' when false then 'Não' end as {{ nome }},
     {% endfor %}
     coalesce(a.tecnicos, 0) as quantidade_atendimentos_tecnicos,
     coalesce(a.individualizados, 0) as quantidade_atendimentos_individualizados,
@@ -407,25 +308,15 @@ select
     a.ultimo_individualizado_visita as data_ultimo_atendimento_individualizado_visita,
     f.peti_data_primeira_inclusao,
     case
-        when f.id_usuario is null or not f.peti_no_periodo then 'Não'
-        when a.id_usuario is null {% if ids_vivencias %} and v.id_usuario is null {% endif %} then 'Não'
-        when f.peti_no_periodo is null then null
-        when u.data_nascimento is null or cast(u.data_nascimento as date) > r.data_corte then null
-        -- O PPA pede a inclusão de aniversariantes. Quem completa 16 no mês ainda requer homologação.
+        when f.id_usuario is null or not f.peti_no_periodo or (a.id_usuario is null {% if ids_vivencias %} and v.id_usuario is null {% endif %}) then 'Não'
+        when f.peti_no_periodo is null or u.data_nascimento is null or cast(u.data_nascimento as date) > r.data_corte then null
         when date_add(cast(u.data_nascimento as date), interval 16 year) between r.mes_referencia and last_day(r.mes_referencia) then null
         when date_add(cast(u.data_nascimento as date), interval 16 year) > r.data_corte then 'Sim'
         else 'Não'
     end as flag_peti_acompanhamento,
-    if(
-        p.id_usuario is not null and (a.id_usuario is not null {% if ids_vivencias %} or v.id_usuario is not null {% endif %}),
-        'Sim',
-        'Não'
-    ) as flag_paefi_acompanhamento,
+    if(p.id_usuario is not null and (a.id_usuario is not null {% if ids_vivencias %} or v.id_usuario is not null {% endif %}), 'Sim', 'Não') as flag_paefi_acompanhamento,
     if(p.id_usuario is not null and coalesce(a.evento_paefi_mes, false), 'Sim', 'Não') as flag_paefi_atendido,
-    case
-        when f.id_usuario is null or not f.penas_no_periodo then 'Não'
-        when f.penas_no_periodo then 'Sim'
-    end as flag_penas_alternativas_cumprimento
+    case if(f.id_usuario is null, false, f.penas_no_periodo) when true then 'Sim' when false then 'Não' end as flag_penas_alternativas_cumprimento
 from chaves as c
 cross join referencia as r
 left join filtros_formularios as f on c.id_usuario = f.id_usuario and c.id_unidade = f.id_unidade

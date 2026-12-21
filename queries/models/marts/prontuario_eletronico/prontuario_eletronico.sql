@@ -829,7 +829,6 @@ select
         creas_ind.peti_data_primeira_inclusao,
         creas_ind.data_ultimo_atendimento_individualizado_visita,
         creas_ind.data_ultimo_procedimento_participacao,
-        -- Beneficiários de Guarda Subsidiada e categorias de violações aguardam o de-para operacional do PPA.
         cast(null as string) as flag_guarda_subsidiada,
         cast(null as string) as flag_violacao_situacao_rua,
         cast(null as string) as flag_violacao_abuso_exploracao_sexual,
