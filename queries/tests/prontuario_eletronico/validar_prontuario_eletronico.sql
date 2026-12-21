@@ -657,8 +657,80 @@ creas_checagens as (
                     p.creas.penas_alternativas_data_desligamento
                 )
                 then 'string_vazia_em_creas'
+            when (u.tipo_unidade is not distinct from 'CREAS') is distinct from (p.creas.mes_referencia is not null)
+                then 'creas_mes_referencia_tipologia'
+            when p.creas.mes_referencia != date_trunc(p.creas.mes_referencia, month)
+                then 'creas_mes_referencia_nao_truncado'
+            when
+                exists (
+                    select 1
+                    from
+                        unnest([
+                            p.creas.flag_mse_cumprimento_la,
+                            p.creas.flag_mse_cumprimento_psc,
+                            p.creas.flag_mse_acompanhamento,
+                            p.creas.flag_mse_inclusao_la,
+                            p.creas.flag_mse_inclusao_psc,
+                            p.creas.flag_mse_inclusao_la_psc,
+                            p.creas.flag_peti_acompanhamento,
+                            p.creas.flag_paefi_acompanhamento,
+                            p.creas.flag_paefi_atendido,
+                            p.creas.flag_penas_alternativas_cumprimento,
+                            p.creas.flag_guarda_subsidiada,
+                            p.creas.flag_violacao_situacao_rua,
+                            p.creas.flag_violacao_abuso_exploracao_sexual,
+                            p.creas.flag_violacao_domestica_familiar,
+                            p.creas.flag_violacao_violencia_pessoa_idosa,
+                            p.creas.flag_violacao_negligencia_abandono_idoso,
+                            p.creas.flag_violacao_outros_direitos
+                        ]) as flag
+                    where flag is not null and (flag not in ('Sim', 'Não') or p.creas.mes_referencia is null)
+                )
+                then 'creas_flag_indicador_invalida'
+            when
+                exists (
+                    select 1
+                    from
+                        unnest([
+                            p.creas.quantidade_atendimentos_tecnicos,
+                            p.creas.quantidade_atendimentos_individualizados,
+                            p.creas.quantidade_visitas_domiciliares,
+                            p.creas.quantidade_participacoes_grupo,
+                            p.creas.quantidade_participacoes_vivencias
+                        ]) as quantidade
+                    where quantidade is not null and (quantidade < 0 or p.creas.mes_referencia is null)
+                )
+                then 'creas_quantidade_indicador_invalida'
+            {% if not var('creas_ids_atividades_vivencias', []) %}
+                when p.creas.quantidade_participacoes_vivencias is distinct from p.creas.quantidade_participacoes_grupo
+                    then 'creas_vivencias_divergente'
+            {% endif %}
+            when
+                p.creas.mes_referencia is not null
+                and (p.creas.flag_violacao_domestica_familiar is null or p.creas.flag_violacao_outros_direitos is null)
+                then 'creas_violacao_sem_classificacao'
+            when
+                p.creas.quantidade_atendimentos_tecnicos is distinct from (
+                    p.creas.quantidade_atendimentos_individualizados
+                    + p.creas.quantidade_visitas_domiciliares
+                    + p.creas.quantidade_participacoes_grupo
+                )
+                then 'creas_atendimentos_tecnicos_divergente'
+            when
+                (p.creas.flag_mse_cumprimento_la = 'Sim' or p.creas.flag_mse_cumprimento_psc = 'Sim')
+                and p.creas.flag_mse_acompanhamento is distinct from 'Sim'
+                then 'creas_mse_cumprimento_sem_acompanhamento'
+            when
+                p.creas.mes_referencia is null
+                and coalesce(
+                    p.creas.peti_data_primeira_inclusao,
+                    p.creas.data_ultimo_atendimento_individualizado_visita,
+                    p.creas.data_ultimo_procedimento_participacao
+                ) is not null
+                then 'creas_data_indicador_fora_creas'
         end as motivo
     from {{ ref('prontuario_eletronico') }} as p
+    left join {{ ref('dim_unidades') }} as u on safe_cast(p.id_unidade as int64) = u.id_unidade
 ),
 
 dim_creas_chaves as (

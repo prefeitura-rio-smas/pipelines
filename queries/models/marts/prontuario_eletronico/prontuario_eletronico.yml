@@ -55,6 +55,9 @@ models:
           Perfil consolidado de Média Complexidade (MSE, PETI, PAEFI e Penas Alternativas) por unidade.
           paefi_data_inclusao e paefi_data_desligamento são DATE oriundos de vínculos familiares ativos;
           paefi_motivo_desligamento segue a evolução individual do cidadão (sem propagação entre membros).
+          Os indicadores do PPA referem-se ao mês corrente em São Paulo. As flags derivadas são STRING
+          com Sim ou Não quando avaliadas e NULL quando inaplicáveis ou indeterminadas.
+          Contar pessoas distintas com a respectiva flag igual a Sim.
       - name: alta_complexidade
         description: |
           ARRAY<STRUCT> no grão (usuário, unidade, ciclo, mês) derivado do motor diário de fct_acolhimento_diaria (em paridade com mart_acolhimento_diaria).
@@ -202,6 +205,84 @@ models:
         description: Perfis da unidade da linha.
       - name: creas.registros
         description: Perfis CREAS selecionados e autorizados dentro de cada unidade.
+      - name: creas.mes_referencia
+        data_type: DATE
+        description: Primeiro dia da competência na unidade CREAS. A variável creas_data_corte permite validar cortes passados.
+      - name: creas.flag_mse_cumprimento_la
+        data_type: STRING
+        description: Medida LA em cumprimento ou descumprimento, conforme o status selecionado no PPA B5.
+      - name: creas.flag_mse_cumprimento_psc
+        data_type: STRING
+        description: Medida PSC em cumprimento ou descumprimento, conforme o status selecionado no PPA B5.
+      - name: creas.flag_mse_acompanhamento
+        data_type: STRING
+        description: Pessoa elegível no acompanhamento MSE do PPA B12.
+      - name: creas.flag_mse_inclusao_la
+        data_type: STRING
+        description: Inclusão de LA ou remissão equivalente no mês, com os filtros do PPA B13.
+      - name: creas.flag_mse_inclusao_psc
+        data_type: STRING
+        description: Inclusão de PSC ou remissão equivalente no mês, com os filtros do PPA B14.
+      - name: creas.flag_mse_inclusao_la_psc
+        data_type: STRING
+        description: Inclusão de LA e PSC ou remissão equivalente no mês, com os filtros do PPA B15.
+      - name: creas.flag_peti_acompanhamento
+        data_type: STRING
+        description: Acompanhamento PETI com evento nos últimos seis meses. A situação de quem completa 16 anos na competência aguarda homologação.
+      - name: creas.flag_paefi_acompanhamento
+        data_type: STRING
+        description: Vínculo PAEFI na competência com evento CREAS nos últimos seis meses.
+      - name: creas.flag_paefi_atendido
+        data_type: STRING
+        description: Vínculo PAEFI com atendimento ou procedimento na competência, excluindo os tipos de MSE.
+      - name: creas.flag_penas_alternativas_cumprimento
+        data_type: STRING
+        description: Formulário de penas alternativas com início válido até o corte e saída vazia, conforme PPA B24.
+      - name: creas.quantidade_atendimentos_tecnicos
+        data_type: INT64
+        description: Soma dos individualizados, visitas domiciliares e participações em grupo da competência.
+      - name: creas.quantidade_atendimentos_individualizados
+        data_type: INT64
+        description: Eventos dos tipos 51, 53 e 56 do catálogo de atendimentos.
+      - name: creas.quantidade_visitas_domiciliares
+        data_type: INT64
+        description: Eventos do tipo 57 do catálogo de atendimentos.
+      - name: creas.quantidade_participacoes_grupo
+        data_type: INT64
+        description: Participações registradas como atendimento dos tipos 54 e 55 do catálogo.
+      - name: creas.quantidade_participacoes_vivencias
+        data_type: INT64
+        description: PPA B17. Por padrão conta todas as participações em grupo (54 e 55), sem distinguir atividades culturais. Com creas_ids_atividades_vivencias, conta apenas presenças distintas nos IDs indicados.
+      - name: creas.peti_data_primeira_inclusao
+        data_type: DATE
+        description: Primeira inclusão válida no histórico PETI do cidadão na unidade.
+      - name: creas.data_ultimo_atendimento_individualizado_visita
+        data_type: DATE
+        description: Último individualizado ou visita na janela de seis competências usada pelo PPA.
+      - name: creas.data_ultimo_procedimento_participacao
+        data_type: DATE
+        description: Último procedimento ou participação em grupo na janela de seis competências usada pelo PPA.
+      - name: creas.flag_guarda_subsidiada
+        data_type: STRING
+        description: PPA B19. Aguarda homologação do beneficiário e da faixa etária do projeto familiar 17.
+      - name: creas.flag_violacao_situacao_rua
+        data_type: STRING
+        description: PPA B22. Aguarda correspondência com as duas categorias de violação da planilha.
+      - name: creas.flag_violacao_abuso_exploracao_sexual
+        data_type: STRING
+        description: PPA B23. Códigos 01 ou 18 e idade inferior a 18 anos no corte. Exige evento elegível no CREAS no mês. A marcação da pessoa não tem data de vigência.
+      - name: creas.flag_violacao_domestica_familiar
+        data_type: STRING
+        description: PPA B25. Violência doméstica ou intrafamiliar (06 ou 28). Exige evento elegível no CREAS no mês. A marcação da pessoa não tem data de vigência.
+      - name: creas.flag_violacao_violencia_pessoa_idosa
+        data_type: STRING
+        description: PPA B26. Aguarda homologação das categorias e do recorte etário.
+      - name: creas.flag_violacao_negligencia_abandono_idoso
+        data_type: STRING
+        description: PPA B27. Código 04 e idade de 60 anos ou mais no corte. Exige evento elegível no CREAS no mês. A marcação da pessoa não tem data de vigência.
+      - name: creas.flag_violacao_outros_direitos
+        data_type: STRING
+        description: PPA B28. Categoria explícita de outras violações (26). Exige evento elegível no CREAS no mês. A marcação da pessoa não tem data de vigência.
       - name: centro_pop.historico_mensal
         description: Histórico recalculado por competência e unidade desde o primeiro mês com movimento nas fontes. Cada entrada tem perfil até o fim do mês, eventos e contadores mensais. Consumir no Looker pela consulta autorizada por unidade.
       - name: centro_pop.historico_mensal.atendimentos.classificacao_atendimento

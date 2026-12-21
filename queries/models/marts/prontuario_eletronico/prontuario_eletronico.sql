@@ -8,6 +8,30 @@
     'creas_por_unidade',
     'acolhimentos_por_unidade',
 ] %}
+{% set mes_referencia_creas = (
+    "date_trunc(current_date('America/Sao_Paulo'), month)"
+    if var('creas_data_corte', none) is none
+    else "date_trunc(date('" ~ var('creas_data_corte') ~ "'), month)"
+) %}
+{% set flags_indicadores_creas = [
+    'flag_mse_cumprimento_la',
+    'flag_mse_cumprimento_psc',
+    'flag_mse_acompanhamento',
+    'flag_mse_inclusao_la',
+    'flag_mse_inclusao_psc',
+    'flag_mse_inclusao_la_psc',
+    'flag_peti_acompanhamento',
+    'flag_paefi_acompanhamento',
+    'flag_paefi_atendido',
+    'flag_penas_alternativas_cumprimento',
+] %}
+{% set quantidades_indicadores_creas = [
+    'quantidade_atendimentos_tecnicos',
+    'quantidade_atendimentos_individualizados',
+    'quantidade_visitas_domiciliares',
+    'quantidade_participacoes_grupo',
+    'quantidade_participacoes_vivencias',
+] %}
 -- noqa: disable=ST06
 -- Contrato por assunto; identificadores públicos restritos aos campos autorizados.
 with profissionais_recepcao as (
@@ -790,7 +814,24 @@ select
     ) as centro_pop,
     struct(
         {{ campos_perfil_creas('cr_reg.creas') | trim | indent(8) }},
-        coalesce(cr_reg.registros, []) as registros
+        coalesce(cr_reg.registros, []) as registros,
+        if(unidade.tipo_unidade = 'CREAS', coalesce(creas_ind.mes_referencia, {{ mes_referencia_creas }}), null) as mes_referencia,
+        {% for flag in flags_indicadores_creas %}
+            if(unidade.tipo_unidade = 'CREAS', if(creas_ind.id_usuario is null, 'Não', creas_ind.{{ flag }}), null) as {{ flag }},
+        {% endfor %}
+        {% for quantidade in quantidades_indicadores_creas %}
+            if(unidade.tipo_unidade = 'CREAS', coalesce(creas_ind.{{ quantidade }}, 0), null) as {{ quantidade }},
+        {% endfor %}
+        creas_ind.peti_data_primeira_inclusao,
+        creas_ind.data_ultimo_atendimento_individualizado_visita,
+        creas_ind.data_ultimo_procedimento_participacao,
+        cast(null as string) as flag_guarda_subsidiada,
+        cast(null as string) as flag_violacao_situacao_rua,
+        if(unidade.tipo_unidade = 'CREAS', if(creas_ind.id_usuario is null, 'Não', creas_ind.flag_violacao_abuso_exploracao_sexual), null) as flag_violacao_abuso_exploracao_sexual,
+        if(unidade.tipo_unidade = 'CREAS', if(creas_ind.id_usuario is null, 'Não', creas_ind.flag_violacao_domestica_familiar), null) as flag_violacao_domestica_familiar,
+        cast(null as string) as flag_violacao_violencia_pessoa_idosa,
+        if(unidade.tipo_unidade = 'CREAS', if(creas_ind.id_usuario is null, 'Não', creas_ind.flag_violacao_negligencia_abandono_idoso), null) as flag_violacao_negligencia_abandono_idoso,
+        if(unidade.tipo_unidade = 'CREAS', if(creas_ind.id_usuario is null, 'Não', creas_ind.flag_violacao_outros_direitos), null) as flag_violacao_outros_direitos
     ) as creas,
     coalesce(perfil_alta.alta_complexidade, []) as alta_complexidade
 from {{ ref('dim_usuarios') }} as p
@@ -826,6 +867,8 @@ left join creas_por_unidade as cr_reg
     on
         cast(p.id_usuario as string) = cr_reg.id_usuario
         and vinculo.id_unidade is not distinct from cr_reg.id_unidade
+left join {{ ref('int_indicadores_creas') }} as creas_ind
+    on p.id_usuario = creas_ind.id_usuario and vinculo.id_unidade = creas_ind.id_unidade
 left join historico_centro_pop as hist
     on
         cast(p.id_usuario as string) = hist.id_usuario
