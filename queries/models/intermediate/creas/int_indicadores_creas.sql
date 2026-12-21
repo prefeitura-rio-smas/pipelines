@@ -36,21 +36,21 @@ formularios as (
         end as tipo,
         (
             select as struct
-                max(if(rotulo in ('data de inclusão no mse', 'data da inclusão no peti', 'data de início da prestação de serviços'), valor, null)) as entrada,
-                max(if(rotulo in ('data do desligamento', 'data do desligamento do peti'), valor, null)) as saida,
-                max(if(rotulo = 'medida aplicada', valor, null)) as medida,
-                max(if(rotulo = 'em caso de cumprimento de mse, qual o status?', valor, null)) as status
+                max(if(campo.rotulo in ('data de inclusão no mse', 'data da inclusão no peti', 'data de início da prestação de serviços'), campo.valor, null)) as entrada,
+                max(if(campo.rotulo in ('data do desligamento', 'data do desligamento do peti'), campo.valor, null)) as saida,
+                max(if(campo.rotulo = 'medida aplicada', campo.valor, null)) as medida,
+                max(if(campo.rotulo = 'em caso de cumprimento de mse, qual o status?', campo.valor, null)) as status
             from (
                 select
                     regexp_replace(lower(trim(c.label)), r':\s*$', '') as rotulo,
                     nullif(trim(c.valor), '') as valor
                 from unnest(f.campos) as c
-            )
+            ) as campo
         ) as respostas
     from {{ ref('int_formularios') }} as f
     cross join referencia as r
     where
-        f.id_unidade in (select id_unidade from unidades_creas)
+        f.id_unidade in (select u.id_unidade from unidades_creas as u)
         and cast(f.data_evolucao as date) <= r.data_corte
         and f.titulo_formulario in (
             'CREAS - MSE - Medidas Socioeducativas',
@@ -103,9 +103,9 @@ medidas as (
         if(f.mse_saida.data_saida >= f.mse.data_entrada, f.mse_saida.data_saida, null) as mse_data_saida,
         if(f.peti_saida.data_saida >= f.peti.data_entrada, f.peti_saida.data_saida, null) as peti_data_saida,
         f.mse_saida.respostas.saida is not null and f.mse_saida.data_saida is null
-            and f.mse_saida.data_evolucao >= f.mse.data_evolucao as mse_saida_invalida,
+        and f.mse_saida.data_evolucao >= f.mse.data_evolucao as mse_saida_invalida,
         f.peti_saida.respostas.saida is not null and f.peti_saida.data_saida is null
-            and f.peti_saida.data_evolucao >= f.peti.data_evolucao as peti_saida_invalida
+        and f.peti_saida.data_evolucao >= f.peti.data_evolucao as peti_saida_invalida
     from formularios_usuario as f
 ),
 
@@ -176,7 +176,7 @@ eventos as (
     from {{ ref('int_atendimentos') }} as a
     cross join referencia as r
     where
-        a.id_unidade in (select id_unidade from unidades_creas)
+        a.id_unidade in (select u.id_unidade from unidades_creas as u)
         and a.id_usuario is not null
         and a.id_atendimento_modulo is not null
         and a.flag_cancelado is distinct from 'S'
@@ -185,7 +185,7 @@ eventos as (
         and coalesce(cast(a.data_cadastro_atendimento as date), cast(a.data_atendimento as date)) <= r.data_corte
     qualify row_number() over (
         partition by a.id_usuario, a.id_unidade, a.id_atendimento_modulo
-        order by a.data_cadastro_atendimento desc, a.data_atendimento desc, a.id_tipo_atendimento
+        order by a.data_cadastro_atendimento desc, a.data_atendimento desc, a.id_tipo_atendimento asc
     ) = 1
 ),
 
@@ -214,42 +214,54 @@ paefi as (
     cross join referencia as r
     where
         m.id_paciente is not null
-        and s.id_unidade in (select id_unidade from unidades_creas)
+        and s.id_unidade in (select u.id_unidade from unidades_creas as u)
         and s.id_servico_assistencial = 6
         and cast(s.data_cadastro as date) <= r.data_corte
         and (s.data_cancelamento is null or date_trunc(cast(s.data_cancelamento as date), month) = r.mes_referencia)
         and greatest(coalesce(cast(m.data_entrada as date), cast(s.data_cadastro as date)), cast(s.data_cadastro as date), r.mes_referencia)
-            <= least(coalesce(cast(m.data_saida as date), r.data_corte), coalesce(cast(s.data_cancelamento as date), r.data_corte), r.data_corte)
+        <= least(coalesce(cast(m.data_saida as date), r.data_corte), coalesce(cast(s.data_cancelamento as date), r.data_corte), r.data_corte)
     group by m.id_paciente, s.id_unidade
 ),
 
 {% if ids_vivencias %}
-vivencias as (
-    select
-        p.id_usuario,
-        p.id_unidade,
-        count(distinct if(cast(p.data_presenca as date) >= r.mes_referencia, p.id_presenca, null)) as quantidade,
-        max(cast(p.data_presenca as date)) as ultima_participacao
-    from {{ ref('fct_presencas_usuarios') }} as p
-    cross join referencia as r
-    where
-        p.id_unidade in (select id_unidade from unidades_creas)
-        and p.id_usuario is not null
-        and p.id_atividade in ({{ ids_vivencias | join(', ') }})
-        and cast(p.data_presenca as date) between date_sub(r.mes_referencia, interval 5 month) and r.data_corte
-    group by p.id_usuario, p.id_unidade
-),
+    vivencias as (
+        select
+            p.id_usuario,
+            p.id_unidade,
+            count(distinct if(cast(p.data_presenca as date) >= r.mes_referencia, p.id_presenca, null)) as quantidade,
+            max(cast(p.data_presenca as date)) as ultima_participacao
+        from {{ ref('fct_presencas_usuarios') }} as p
+        cross join referencia as r
+        where
+            p.id_unidade in (select u.id_unidade from unidades_creas as u)
+            and p.id_usuario is not null
+            and p.id_atividade in ({{ ids_vivencias | join(', ') }})
+            and cast(p.data_presenca as date) between date_sub(r.mes_referencia, interval 5 month) and r.data_corte
+        group by p.id_usuario, p.id_unidade
+    ),
 {% endif %}
 
 chaves as (
-    select id_usuario, id_unidade from filtros_formularios
+    select
+        id_usuario,
+        id_unidade
+    from filtros_formularios
     union distinct
-    select id_usuario, id_unidade from atendimentos
+    select
+        id_usuario,
+        id_unidade
+    from atendimentos
     union distinct
-    select id_usuario, id_unidade from paefi
+    select
+        id_usuario,
+        id_unidade
+    from paefi
     {% if ids_vivencias %}
         union distinct
-        select id_usuario, id_unidade from vivencias
+        select
+            id_usuario,
+            id_unidade
+        from vivencias
     {% endif %}
 )
 
@@ -260,16 +272,19 @@ select
     {% for medida in ['la', 'psc'] %}
         case
             when f.id_usuario is null then false
-            else f.mse_no_periodo and f.status_mse in unnest(s.acompanhamento)
+            else
+                f.mse_no_periodo and f.status_mse in unnest(s.acompanhamento)
                 and f.medida in ('{{ medida }}', 'la+psc')
                 and regexp_contains(f.status_mse, r'(?:^| )(?:des)?cumprindo {{ medida }}(?: |$)')
         end as flag_mse_cumprimento_{{ medida }},
     {% endfor %}
     if(f.id_usuario is null, false, f.mse_no_periodo and f.status_mse in unnest(s.acompanhamento)) as flag_mse_acompanhamento,
     {% for sufixo, medida in [('la', 'la'), ('psc', 'psc'), ('la_psc', 'la+psc')] %}
-        if(f.id_usuario is null, false, f.mse_no_periodo
+        if(
+            f.id_usuario is null, false, f.mse_no_periodo
             and f.mse.data_entrada >= r.mes_referencia
-            and f.medida = '{{ medida }}' and f.status_mse in unnest(s.{{ sufixo }})) as flag_mse_inclusao_{{ sufixo }},
+            and f.medida = '{{ medida }}' and f.status_mse in unnest(s.{{ sufixo }})
+        ) as flag_mse_inclusao_{{ sufixo }},
     {% endfor %}
     coalesce(a.individualizados, 0) as quantidade_atendimentos_individualizados,
     coalesce(a.visitas, 0) as quantidade_visitas_domiciliares,
@@ -301,10 +316,10 @@ select
 from chaves as c
 cross join referencia as r
 cross join status_mse as s
-left join filtros_formularios as f using (id_usuario, id_unidade)
-left join atendimentos as a using (id_usuario, id_unidade)
-left join paefi as p using (id_usuario, id_unidade)
+left join filtros_formularios as f on c.id_usuario = f.id_usuario and c.id_unidade = f.id_unidade
+left join atendimentos as a on c.id_usuario = a.id_usuario and c.id_unidade = a.id_unidade
+left join paefi as p on c.id_usuario = p.id_usuario and c.id_unidade = p.id_unidade
 {% if ids_vivencias %}
-    left join vivencias as v using (id_usuario, id_unidade)
+    left join vivencias as v on c.id_usuario = v.id_usuario and c.id_unidade = v.id_unidade
 {% endif %}
 left join {{ ref('dim_usuarios') }} as u on c.id_usuario = u.id_usuario

@@ -814,11 +814,13 @@ select
         {% for flag in flags_indicadores_creas %}
             {{ pu_flag_sim_nao("if(unidade.tipo_unidade = 'CREAS', if(creas_ind.id_usuario is null, false, creas_ind." ~ flag ~ "), null)") }} as {{ flag }},
         {% endfor %}
-        if(unidade.tipo_unidade = 'CREAS',
+        if(
+            unidade.tipo_unidade = 'CREAS',
             coalesce(creas_ind.quantidade_atendimentos_individualizados, 0)
             + coalesce(creas_ind.quantidade_visitas_domiciliares, 0)
             + coalesce(creas_ind.quantidade_participacoes_grupo, 0),
-            null) as quantidade_atendimentos_tecnicos,
+            null
+        ) as quantidade_atendimentos_tecnicos,
         if(unidade.tipo_unidade = 'CREAS', coalesce(creas_ind.quantidade_atendimentos_individualizados, 0), null) as quantidade_atendimentos_individualizados,
         if(unidade.tipo_unidade = 'CREAS', coalesce(creas_ind.quantidade_visitas_domiciliares, 0), null) as quantidade_visitas_domiciliares,
         if(unidade.tipo_unidade = 'CREAS', coalesce(creas_ind.quantidade_participacoes_grupo, 0), null) as quantidade_participacoes_grupo,
