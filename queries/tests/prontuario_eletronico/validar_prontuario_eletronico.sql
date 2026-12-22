@@ -633,6 +633,8 @@ creas_checagens as (
                     p.creas.penas_alternativas_data_desligamento
                 ) is null
                 then 'creas_registro_todos_campos_nulos'
+            when p.creas.flag_possui_registro is distinct from if(array_length(p.creas.registros) > 0, 'Sim', 'Não')
+                then 'creas_flag_possui_registro_divergente'
             when {{ data_ocorrencia_parse('p.creas.mse_data_desligamento') }} < {{ data_ocorrencia_parse('p.creas.mse_data_inclusao') }}
                 then 'mse_desligamento_anterior_inclusao'
             when {{ data_ocorrencia_parse('p.creas.peti_data_desligamento') }} < {{ data_ocorrencia_parse('p.creas.peti_data_inclusao') }}

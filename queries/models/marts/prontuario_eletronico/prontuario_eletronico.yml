@@ -14,7 +14,7 @@ models:
       Dados pessoais e perfil ficam em usuario; eventos têm quantidade, quantidade por serviço em campos diretos e registros.
       Evoluções não canceladas incluem registros sem formulário, com descrição legível.
       No cadastro, no Centro POP e na alta complexidade, campos escalares são STRING com ausência como '',
-      com Não informado em alta_complexidade.flag_droga apenas quando há ciclo de acolhimento na unidade. No CREAS, ausência é NULL. Bairro e raça/cor nulos recebem NÃO INFORMADO e
+      com Não informado em alta_complexidade.flag_droga apenas quando há ciclo de acolhimento na unidade. No CREAS, ausência é NULL, com Sim ou Não em creas.flag_possui_registro. Bairro e raça/cor nulos recebem NÃO INFORMADO e
       idade_faixa sem nascimento válido recebe Não Informado.
       As exceções de tipo incluem datas do desligamento PAI, datas do PAEFI em creas (paefi_data_inclusao e
       paefi_data_desligamento como DATE), usuario.idade,
@@ -58,6 +58,7 @@ models:
           Os indicadores do PPA referem-se ao mês corrente em São Paulo. As flags derivadas são STRING
           com Sim ou Não quando avaliadas e NULL quando inaplicáveis ou indeterminadas.
           Contar pessoas distintas com a respectiva flag igual a Sim.
+          flag_possui_registro retorna Sim quando há registro preenchido de perfil CREAS na unidade e Não caso contrário.
       - name: alta_complexidade
         description: |
           ARRAY<STRUCT> no grão (usuário, unidade, ciclo, mês) derivado do motor diário de fct_acolhimento_diaria (em paridade com mart_acolhimento_diaria).
@@ -205,6 +206,9 @@ models:
         description: Perfis da unidade da linha.
       - name: creas.registros
         description: Perfis CREAS selecionados e autorizados dentro de cada unidade.
+      - name: creas.flag_possui_registro
+        data_type: STRING
+        description: Sim quando há registro preenchido de perfil CREAS (MSE, PETI, PAEFI ou Penas Alternativas) na unidade da linha (creas.registros não vazio); Não caso contrário. Nunca é NULL.
       - name: creas.mes_referencia
         data_type: DATE
         description: Primeiro dia da competência na unidade CREAS. A variável creas_data_corte permite validar cortes passados.
