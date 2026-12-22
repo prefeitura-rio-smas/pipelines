@@ -831,7 +831,8 @@ select
         if(unidade.tipo_unidade = 'CREAS', if(creas_ind.id_usuario is null, 'Não', creas_ind.flag_violacao_domestica_familiar), null) as flag_violacao_domestica_familiar,
         cast(null as string) as flag_violacao_violencia_pessoa_idosa,
         if(unidade.tipo_unidade = 'CREAS', if(creas_ind.id_usuario is null, 'Não', creas_ind.flag_violacao_negligencia_abandono_idoso), null) as flag_violacao_negligencia_abandono_idoso,
-        if(unidade.tipo_unidade = 'CREAS', if(creas_ind.id_usuario is null, 'Não', creas_ind.flag_violacao_outros_direitos), null) as flag_violacao_outros_direitos
+        if(unidade.tipo_unidade = 'CREAS', if(creas_ind.id_usuario is null, 'Não', creas_ind.flag_violacao_outros_direitos), null) as flag_violacao_outros_direitos,
+        if(cr_reg.id_usuario is not null, 'Sim', 'Não') as flag_possui_registro
     ) as creas,
     coalesce(perfil_alta.alta_complexidade, []) as alta_complexidade
 from {{ ref('dim_usuarios') }} as p
