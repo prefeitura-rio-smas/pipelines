@@ -26,6 +26,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+    outputs:
+      image: ${{ steps.image_meta.outputs.image }}
 
     steps:
       - uses: actions/checkout@v4
@@ -39,18 +41,22 @@ jobs:
         run: pip install prefect prefect-docker
 
       - name: Define Image Metadata
+        id: image_meta
         run: |
           REPO="ghcr.io/${{ github.repository_owner }}/pipelines-rj-smas"
-          echo "IMAGE_REPO=${REPO,,}" >> $GITHUB_ENV
+          IMAGE_REPO="${REPO,,}"
+          echo "IMAGE_REPO=${IMAGE_REPO}" >> $GITHUB_ENV
 
           SHA_SHORT=$(git rev-parse --short HEAD)
           REF_NAME="${{ github.ref_name }}"
           if [[ "${{ github.ref }}" == 'refs/heads/main' ]]; then
-             echo "TAG=prod-${SHA_SHORT}" >> $GITHUB_ENV
+             TAG="prod-${SHA_SHORT}"
           else
              BRANCH_NAME="${REF_NAME//\//-}"
-             echo "TAG=${BRANCH_NAME}-${SHA_SHORT}" >> $GITHUB_ENV
+             TAG="${BRANCH_NAME}-${SHA_SHORT}"
           fi
+          echo "TAG=${TAG}" >> $GITHUB_ENV
+          echo "image=${IMAGE_REPO}:${TAG}" >> $GITHUB_OUTPUT
 
       - name: Authenticate Prefect
         run: |
@@ -105,6 +111,49 @@ jobs:
         run: |
           echo "## CD - ${{ github.ref_name }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Imagem**: \`${{ env.IMAGE_REPO }}:${{ env.TAG }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Commit**: \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+
+  # Mantém os deployments *-staging alinhados com main após cada merge,
+  # reutilizando a imagem recém-publicada com as credenciais do environment staging.
+  sync-staging-from-main:
+    needs: deploy-flows
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: staging
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install Prefect CLI
+        run: pip install prefect prefect-docker
+
+      - name: Authenticate Prefect
+        run: |
+          prefect config set PREFECT_API_URL="${{ secrets.PREFECT_API_URL }}"
+          prefect config set PREFECT_API_AUTH_STRING="${{ secrets.PREFECT_API_AUTH_STRING }}"
+
+      - name: Deploy Staging Flows
+        env:
+          PREFECT_DEPLOYMENT_IMAGE: "${{ needs.deploy-flows.outputs.image }}"
+          GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}
+          SIURB_URL: ${{ secrets.SIURB_URL }}
+          SIURB_USER: ${{ secrets.SIURB_USER }}
+          SIURB_PWD: ${{ secrets.SIURB_PWD }}
+        run: prefect deploy --name "*-staging"
+
+      - name: Write Job Summary
+        if: always()
+        run: |
+          echo "## CD - staging (sync de main)" >> $GITHUB_STEP_SUMMARY
+          echo "- **Imagem**: \`${{ needs.deploy-flows.outputs.image }}\`" >> $GITHUB_STEP_SUMMARY
           echo "- **Commit**: \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
 
   # ============================================================================
