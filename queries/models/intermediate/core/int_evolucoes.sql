@@ -3,8 +3,17 @@ with adm as (
         *,
         'administrativa' as origem_modulo
     from {{ ref('raw_evolucoes_administrativas') }}
-    -- A fonte administrativa pode repetir o mesmo id_evolucao com linhas idênticas.
-    qualify row_number() over (partition by id_evolucao) = 1
+    -- A fonte administrativa pode repetir o mesmo id_evolucao (ex.: duplicação no sync Airbyte).
+    qualify row_number() over (
+        partition by id_evolucao
+        order by
+            data_cancelamento desc nulls last,
+            data_evolucao desc nulls last,
+            length(coalesce(descricao_evolucao, '')) desc,
+            id_paciente asc nulls last,
+            id_unidade asc nulls last,
+            id_login asc nulls last
+    ) = 1
 ),
 
 fam as (
@@ -12,6 +21,18 @@ fam as (
         *,
         'familia' as origem_modulo
     from {{ ref('raw_evolucoes_familias') }}
+    -- A fonte familiar pode repetir o mesmo id_evolucao no sync Airbyte.
+    qualify row_number() over (
+        partition by id_evolucao
+        order by
+            data_cancelamento desc nulls last,
+            data_evolucao desc nulls last,
+            length(coalesce(descricao_evolucao, '')) desc,
+            id_familia asc nulls last,
+            id_paciente asc nulls last,
+            id_unidade asc nulls last,
+            id_profissional asc nulls last
+    ) = 1
 ),
 
 usu as (
@@ -19,6 +40,16 @@ usu as (
         *,
         'usuario' as origem_modulo
     from {{ ref('raw_evolucoes_usuarios') }}
+    -- Garante unicidade no grão (id_evolucao, id_usuario) contra duplicações no sync Airbyte.
+    qualify row_number() over (
+        partition by id_evolucao, id_usuario
+        order by
+            data_cancelamento desc nulls last,
+            data_evolucao desc nulls last,
+            length(coalesce(descricao_evolucao, '')) desc,
+            id_unidade asc nulls last,
+            id_profissional asc nulls last
+    ) = 1
 ),
 
 grupo as (
@@ -50,7 +81,16 @@ grupo as (
         and e.lista_pacientes is not null
         and e.lista_pacientes != ''
         and trim(pac) != ''
+        and safe_cast(trim(pac) as int64) is not null
         and e.data_cancelamento is null
+    qualify row_number() over (
+        partition by e.id_evolucao, safe_cast(trim(pac) as int64)
+        order by
+            e.data_evolucao desc nulls last,
+            length(coalesce(e.descricao_evolucao, '')) desc,
+            a.id_unidade asc nulls last,
+            e.id_profissional asc nulls last
+    ) = 1
 ),
 
 uniao as (

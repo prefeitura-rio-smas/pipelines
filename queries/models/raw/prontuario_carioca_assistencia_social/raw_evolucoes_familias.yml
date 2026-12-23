@@ -1,4 +1,14 @@
 version: 2
 models:
   - name: raw_evolucoes_familias
-    description: "Evoluções registradas no prontuário familiar."
+    description: >
+      Evoluções registradas no prontuário familiar, preservando todas as linhas
+      da fonte. A deduplicação determinística por id_evolucao é feita em
+      int_evolucoes.
+    columns:
+      - name: id_evolucao
+        description: "ID natural da evolução familiar (seqevopac)."
+        tests:
+          - unique:
+              config:
+                severity: warn

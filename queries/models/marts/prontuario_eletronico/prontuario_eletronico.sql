@@ -8,6 +8,30 @@
     'creas_por_unidade',
     'acolhimentos_por_unidade',
 ] %}
+{% set mes_referencia_creas = (
+    "date_trunc(current_date('America/Sao_Paulo'), month)"
+    if var('creas_data_corte', none) is none
+    else "date_trunc(date('" ~ var('creas_data_corte') ~ "'), month)"
+) %}
+{% set flags_indicadores_creas = [
+    'flag_mse_cumprimento_la',
+    'flag_mse_cumprimento_psc',
+    'flag_mse_acompanhamento',
+    'flag_mse_inclusao_la',
+    'flag_mse_inclusao_psc',
+    'flag_mse_inclusao_la_psc',
+    'flag_peti_acompanhamento',
+    'flag_paefi_acompanhamento',
+    'flag_paefi_atendido',
+    'flag_penas_alternativas_cumprimento',
+] %}
+{% set quantidades_indicadores_creas = [
+    'quantidade_atendimentos_tecnicos',
+    'quantidade_atendimentos_individualizados',
+    'quantidade_visitas_domiciliares',
+    'quantidade_participacoes_grupo',
+    'quantidade_participacoes_vivencias',
+] %}
 -- noqa: disable=ST06
 -- Contrato por assunto; identificadores públicos restritos aos campos autorizados.
 with profissionais_recepcao as (
@@ -405,52 +429,59 @@ creas_por_unidade as (
     left join {{ ref('int_filtro_email_unidades') }} as em on p.id_unidade = em.id_unidade
 ),
 
-acolhimentos_ciclos_por_unidade as (
+alta_complexidade_base as (
     select
         p.id_usuario,
-        h.id_unidade,
-        any_value(p.id_familia) as id_familia,
-        any_value(p.flag_uso_substancias_psicoativas) as flag_uso_substancias_psicoativas,
-        any_value(p.drogas) as drogas,
-        array_agg(
-            h
-            order by
-                if(h.data_saida is null, 0, 1), h.data_entrada desc nulls last,
-                h.id_ciclo desc, to_json_string(h) desc
-            limit 1
-        )[offset(0)] as ultimo_ciclo
+        coalesce(cast(p.id_familia as string), '') as id_familia,
+        coalesce(p.flag_uso_substancias_psicoativas, 'Não informado') as flag_droga,
+        coalesce((
+            select string_agg(distinct d.descricao, ', ' order by d.descricao)
+            from unnest(p.drogas) as d
+            where nullif(trim(d.descricao), '') is not null
+        ), '') as drogas_descricao,
+        coalesce((
+            select string_agg(distinct d.categoria, ', ' order by d.categoria)
+            from unnest(p.drogas) as d
+            where nullif(trim(d.categoria), '') is not null
+        ), '') as drogas_categoria,
+        p.historico,
+        p.historico_mensal
     from {{ ref('alta_complexidade') }} as p
-    cross join unnest(p.historico) as h
-    group by p.id_usuario, h.id_unidade
-),
-
-acolhimentos_mensais_por_unidade as (
-    select
-        p.id_usuario,
-        m.id_unidade,
-        array_agg(
-            struct(m.mes_referencia, m.tempo_permanencia_dias)
-            order by m.mes_referencia desc
-        ) as historico_mensal
-    from {{ ref('alta_complexidade') }} as p
-    cross join unnest(p.historico_mensal_unidade) as m
-    group by p.id_usuario, m.id_unidade
 ),
 
 acolhimentos_por_unidade as (
     select
-        c.id_usuario,
-        c.id_unidade,
-        c.id_familia,
-        c.flag_uso_substancias_psicoativas,
-        c.drogas,
-        c.ultimo_ciclo,
-        coalesce(hm.historico_mensal, []) as historico_mensal
-    from acolhimentos_ciclos_por_unidade as c
-    left join acolhimentos_mensais_por_unidade as hm
+        p.id_usuario,
+        m.id_unidade,
+        array_agg(
+            struct(
+                coalesce(cast(m.id_ciclo as string), '') as id_ciclo,
+                coalesce(cast(m.id_unidade as string), '') as id_unidade,
+                coalesce(cast(h.nome_unidade as string), '') as nome_unidade,
+                coalesce(cast(h.data_entrada as string), '') as data_entrada,
+                coalesce(cast(h.data_saida as string), '') as data_saida,
+                coalesce(cast(h.status_acolhimento as string), '') as status_acolhimento,
+                coalesce(cast(h.motivo_saida as string), '') as motivo_saida,
+                coalesce(cast(m.tempo_permanencia_dias as string), '') as tempo_permanencia_dias,
+                p.id_familia,
+                p.flag_droga,
+                p.drogas_descricao,
+                p.drogas_categoria,
+                coalesce(cast(m.mes_referencia as string), '') as mes_referencia
+            )
+            order by
+                m.mes_referencia desc,
+                if(h.data_saida is null, 0, 1),
+                h.data_entrada desc nulls last,
+                m.id_ciclo desc
+        ) as alta_complexidade
+    from alta_complexidade_base as p
+    cross join unnest(p.historico_mensal) as m
+    inner join unnest(p.historico) as h
         on
-            c.id_usuario = hm.id_usuario
-            and c.id_unidade is not distinct from hm.id_unidade
+            m.id_ciclo = h.id_ciclo
+            and m.id_unidade is not distinct from h.id_unidade
+    group by p.id_usuario, m.id_unidade
 ),
 
 unidades_por_usuario as (
@@ -783,36 +814,27 @@ select
     ) as centro_pop,
     struct(
         {{ campos_perfil_creas('cr_reg.creas') | trim | indent(8) }},
-        coalesce(cr_reg.registros, []) as registros
+        coalesce(cr_reg.registros, []) as registros,
+        if(unidade.tipo_unidade = 'CREAS', coalesce(creas_ind.mes_referencia, {{ mes_referencia_creas }}), null) as mes_referencia,
+        {% for flag in flags_indicadores_creas %}
+            if(unidade.tipo_unidade = 'CREAS', if(creas_ind.id_usuario is null, 'Não', creas_ind.{{ flag }}), null) as {{ flag }},
+        {% endfor %}
+        {% for quantidade in quantidades_indicadores_creas %}
+            if(unidade.tipo_unidade = 'CREAS', coalesce(creas_ind.{{ quantidade }}, 0), null) as {{ quantidade }},
+        {% endfor %}
+        creas_ind.peti_data_primeira_inclusao,
+        creas_ind.data_ultimo_atendimento_individualizado_visita,
+        creas_ind.data_ultimo_procedimento_participacao,
+        cast(null as string) as flag_guarda_subsidiada,
+        cast(null as string) as flag_violacao_situacao_rua,
+        if(unidade.tipo_unidade = 'CREAS', if(creas_ind.id_usuario is null, 'Não', creas_ind.flag_violacao_abuso_exploracao_sexual), null) as flag_violacao_abuso_exploracao_sexual,
+        if(unidade.tipo_unidade = 'CREAS', if(creas_ind.id_usuario is null, 'Não', creas_ind.flag_violacao_domestica_familiar), null) as flag_violacao_domestica_familiar,
+        cast(null as string) as flag_violacao_violencia_pessoa_idosa,
+        if(unidade.tipo_unidade = 'CREAS', if(creas_ind.id_usuario is null, 'Não', creas_ind.flag_violacao_negligencia_abandono_idoso), null) as flag_violacao_negligencia_abandono_idoso,
+        if(unidade.tipo_unidade = 'CREAS', if(creas_ind.id_usuario is null, 'Não', creas_ind.flag_violacao_outros_direitos), null) as flag_violacao_outros_direitos,
+        if(cr_reg.id_usuario is not null, 'Sim', 'Não') as flag_possui_registro
     ) as creas,
-    struct(
-        perfil_alta.ultimo_ciclo.id_ciclo,
-        perfil_alta.ultimo_ciclo.id_unidade,
-        perfil_alta.ultimo_ciclo.nome_unidade,
-        perfil_alta.ultimo_ciclo.data_entrada,
-        perfil_alta.ultimo_ciclo.data_saida,
-        perfil_alta.ultimo_ciclo.status_acolhimento,
-        perfil_alta.ultimo_ciclo.motivo_saida,
-        perfil_alta.ultimo_ciclo.tempo_permanencia_dias,
-        perfil_alta.id_familia,
-        if(
-            perfil_alta.id_usuario is not null,
-            coalesce(perfil_alta.flag_uso_substancias_psicoativas, 'Não informado'),
-            cast(null as string)
-        ) as flag_droga,
-        (
-            select string_agg(distinct d.descricao, ', ' order by d.descricao)
-            from unnest(perfil_alta.drogas) as d
-            where nullif(trim(d.descricao), '') is not null
-        ) as drogas_descricao,
-        (
-            select string_agg(distinct d.categoria, ', ' order by d.categoria)
-            from unnest(perfil_alta.drogas) as d
-            where nullif(trim(d.categoria), '') is not null
-        ) as drogas_categoria,
-        perfil_alta.ultimo_ciclo.mes_referencia,
-        coalesce(perfil_alta.historico_mensal, []) as historico_mensal
-    ) as alta_complexidade
+    coalesce(perfil_alta.alta_complexidade, []) as alta_complexidade
 from {{ ref('dim_usuarios') }} as p
 left join unidades_por_usuario as vinculo on cast(p.id_usuario as string) = vinculo.id_usuario
 left join {{ ref('dim_unidades') }} as unidade on vinculo.id_unidade = unidade.id_unidade
@@ -846,6 +868,8 @@ left join creas_por_unidade as cr_reg
     on
         cast(p.id_usuario as string) = cr_reg.id_usuario
         and vinculo.id_unidade is not distinct from cr_reg.id_unidade
+left join {{ ref('int_indicadores_creas') }} as creas_ind
+    on p.id_usuario = creas_ind.id_usuario and vinculo.id_unidade = creas_ind.id_unidade
 left join historico_centro_pop as hist
     on
         cast(p.id_usuario as string) = hist.id_usuario
