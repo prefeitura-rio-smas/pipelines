@@ -299,6 +299,13 @@ models:
         description: Mesma normalização de CBO aplicada a atendimentos.registros.profissionais.cbo_principal_descricao.
       - name: centro_pop.historico_mensal.atendimentos.profissionais.profissional_cbo
         description: Mesma normalização de CBO aplicada aos profissionais de atendimentos.registros.
+      - name: centro_pop.historico_mensal.atendimentos.data_particao
+        data_type: DATE
+        description: >-
+          Data imutável (DATE, America/Sao_Paulo) em que o atendimento Centro POP chegou pela primeira vez
+          no BigQuery, preservada entre execuções em centro_pop_mensal (int_resumo). Permite reconstruir
+          cortes oficiais (ex.: 5º dia útil) filtrando data_particao <= data_corte. Na primeira carga,
+          utiliza data_cadastro_atendimento como backfill histórico.
       - name: atendimentos.registros.classificacao_atendimento
         description: Classificação da participação no prontuário, igual à classificação no único elemento do array profissionais.
       - name: evolucoes
