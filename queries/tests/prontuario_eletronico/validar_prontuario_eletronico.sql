@@ -763,6 +763,47 @@ inconsistencias_creas as (
     full outer join prontuario_creas_chaves as p
         on d.id_usuario_unidade = p.id_usuario_unidade
     where d.id_usuario_unidade is null or p.id_usuario_unidade is null
+),
+
+-- 10. Paridade entre arrays do usuário e versões escalares de texto
+listas_texto_usuario as (
+    select
+        id_usuario_unidade as identificador,
+        usuario.beneficios_descricao,
+        usuario.deficiencias_descricao,
+        usuario.violacoes_descricao,
+        coalesce((
+            select string_agg(cast(x.descricao as string), ', ' order by posicao)
+            from unnest(usuario.beneficio) as x with offset as posicao
+            where nullif(trim(cast(x.descricao as string)), '') is not null
+        ), '') as beneficios_esperado,
+        coalesce((
+            select string_agg(cast(x.descricao as string), ', ' order by posicao)
+            from unnest(usuario.deficiencia) as x with offset as posicao
+            where nullif(trim(cast(x.descricao as string)), '') is not null
+        ), '') as deficiencias_esperado,
+        coalesce((
+            select string_agg(cast(x.descricao as string), ', ' order by posicao)
+            from unnest(usuario.violacoes) as x with offset as posicao
+            where nullif(trim(cast(x.descricao as string)), '') is not null
+        ), '') as violacoes_esperado
+    from {{ ref('prontuario_eletronico') }}
+),
+
+inconsistencias_listas_texto as (
+    select
+        'usuario_listas_texto' as tipo_validacao,
+        identificador,
+        concat(
+            'beneficios=', coalesce(beneficios_descricao, 'NULL'),
+            ' | deficiencias=', coalesce(deficiencias_descricao, 'NULL'),
+            ' | violacoes=', coalesce(violacoes_descricao, 'NULL')
+        ) as motivo
+    from listas_texto_usuario
+    where
+        beneficios_descricao is distinct from beneficios_esperado
+        or deficiencias_descricao is distinct from deficiencias_esperado
+        or violacoes_descricao is distinct from violacoes_esperado
 )
 
 select
@@ -818,3 +859,9 @@ select
     identificador,
     motivo
 from inconsistencias_creas
+union all
+select
+    tipo_validacao,
+    identificador,
+    motivo
+from inconsistencias_listas_texto
