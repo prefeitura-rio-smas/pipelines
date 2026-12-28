@@ -574,6 +574,11 @@ select
             from unnest(p.beneficio) as item1 with offset as posicao
             order by posicao
         ) as beneficio,
+        coalesce((
+            select string_agg(cast(item1.descricao as string), ', ' order by posicao)
+            from unnest(p.beneficio) as item1 with offset as posicao
+            where nullif(trim(cast(item1.descricao as string)), '') is not null
+        ), '') as beneficios_descricao,
 
         {{ pu_flag_sim_nao("coalesce(cast(p.flag_decisao_apoiada as string), '')") }} as flag_decisao_apoiada,
         coalesce(cast(p.numero_processo_decisao_apoiada as string), '') as numero_processo_decisao_apoiada,
@@ -588,6 +593,11 @@ select
             from unnest(p.deficiencia) as item1 with offset as posicao
             order by posicao
         ) as deficiencia,
+        coalesce((
+            select string_agg(cast(item1.descricao as string), ', ' order by posicao)
+            from unnest(p.deficiencia) as item1 with offset as posicao
+            where nullif(trim(cast(item1.descricao as string)), '') is not null
+        ), '') as deficiencias_descricao,
         coalesce({{ map_grau_dependencia('p.grau_dependencia') }}, '') as grau_dependencia,
 
         {{ pu_flag_sim_nao("coalesce(cast(p.flag_situacao_rua as string), '')") }} as flag_situacao_rua,
@@ -602,6 +612,11 @@ select
             from unnest(p.violacoes) as item1 with offset as posicao
             order by posicao
         ) as violacoes,
+        coalesce((
+            select string_agg(cast(item1.descricao as string), ', ' order by posicao)
+            from unnest(p.violacoes) as item1 with offset as posicao
+            where nullif(trim(cast(item1.descricao as string)), '') is not null
+        ), '') as violacoes_descricao,
 
         cast('' as string) as data_atualizacao,
         cast('' as string) as data_limite_cadastro_atual,

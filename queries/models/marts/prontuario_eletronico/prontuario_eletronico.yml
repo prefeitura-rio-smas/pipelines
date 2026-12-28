@@ -124,9 +124,20 @@ models:
         description: |
           STRUCT com os atributos cadastrais, documentos e endereço em campos diretos,
           incluindo id_usuario e nome_unidade_referencia; beneficio, deficiencia e
-          violacoes continuam em listas. Famílias, projetos e eventos ficam em
-          blocos próprios. Documentos são associados pelo CPF e preservam flags de
-          ambiguidade como texto; ausência não equivale a uma resposta negativa.
+          violacoes continuam em listas, com versões escalares em
+          beneficios_descricao, deficiencias_descricao e violacoes_descricao.
+          Famílias, projetos e eventos ficam em blocos próprios. Documentos são
+          associados pelo CPF e preservam flags de ambiguidade como texto; ausência
+          não equivale a uma resposta negativa.
+      - name: usuario.beneficios_descricao
+        data_type: STRING
+        description: Descrições de usuario.beneficio na ordem original, separadas por vírgula e espaço; vazio sem benefícios. Versão escalar para consumidores que não expandem arrays (por exemplo, Looker Studio); usuario.beneficio permanece inalterado.
+      - name: usuario.deficiencias_descricao
+        data_type: STRING
+        description: Descrições de usuario.deficiencia na ordem original, separadas por vírgula e espaço; vazio sem deficiências. Versão escalar para consumidores que não expandem arrays (por exemplo, Looker Studio); usuario.deficiencia permanece inalterado.
+      - name: usuario.violacoes_descricao
+        data_type: STRING
+        description: Descrições de usuario.violacoes na ordem original, separadas por vírgula e espaço; vazio sem violações. Versão escalar para consumidores que não expandem arrays (por exemplo, Looker Studio); usuario.violacoes permanece inalterado.
       - name: usuario.id_usuario
         description: Identificador natural do usuário como STRING; repete-se nas unidades e compõe a chave com id_unidade.
         data_tests: [not_null]
